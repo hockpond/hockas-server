@@ -65,6 +65,17 @@ class ShopPlayer:
         self.owned_shaman_items = {}  # shaman item id -> colours or None
         self.equipped_shaman_items = set()
 
+    def shop_items(self):
+        return {'fur': self.fur, 'worn': self.worn, 'look': self.look_string(),
+                'clothing': list(self.owned_clothing.items()), 'shaman': list(self.owned_shaman_items.items()),
+                'equipped_shaman': sorted(self.equipped_shaman_items)}
+
+    def load_shop_items(self, items):
+        self.fur, self.worn = items.get('fur', DEFAULT_FUR), items.get('worn', self.worn)
+        self.owned_clothing = {item_id: colors for item_id, colors in items.get('clothing', [])}
+        self.owned_shaman_items = {item_id: colors for item_id, colors in items.get('shaman', [])}
+        self.equipped_shaman_items = set(items.get('equipped_shaman', []))
+
     def look_string(self):
         """`fur;item0,item1,...` with `_hex+hex` colours after an item (client: MouseLook.setFromLookString)."""
         slots = []
@@ -116,7 +127,6 @@ class ShopPlayer:
             self.cheese_coins -= cheese_price
         else:
             return False
-        self.save_balance()
         self.send(Packet(SHOP_CURRENCY).int(self.cheese_coins).int(self.strawberries))
         return True
 

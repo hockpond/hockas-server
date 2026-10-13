@@ -44,11 +44,15 @@ def test():
         assert account.check('mouse', 'hash') == account.check('a@b.cd', 'hash') == 'Mouse'
         assert account.check('Mouse', 'wrong') is None
         account.add_stats('Mouse', 3, 1)
-        name, created, cheese, firsts = account.profile('mouse')
+        name, created, cheese, firsts, look = account.profile('mouse')
         assert (name, cheese, firsts) == ('Mouse', 3, 1) and created > 1_700_000_000
-        assert account.balance('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE)
-        account.save_balance('mouse', 12, 3)
-        assert account.balance('Mouse') == (12, 3)
+        assert account.load_shop('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE, {}) and look is None
+        p.owned_shaman_items, p.equipped_shaman_items = {501: [1, 2]}, {501}
+        account.save_shop('mouse', 12, 3, p.shop_items())
+        q = Player(None, None)
+        cheese, fraise, items = account.load_shop('Mouse')
+        q.load_shop_items(items)
+        assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[4]
     finally:
         os.remove(account.DB_FILE)
     assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \
