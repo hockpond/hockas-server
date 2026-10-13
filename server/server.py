@@ -4,8 +4,9 @@
   room.py      rooms and the round loop
   player.py    one connected client: login, gameplay, chat, commands
   shop.py      shop catalog, currencies, outfits, shaman object skins
+  account.py   registered accounts (accounts.db), captcha, account creation
 """
-import asyncio, sys
+import asyncio, os, sys
 
 from player import Player
 from protocol import PacketReader, encode_varint, legacy_packet
@@ -33,6 +34,22 @@ def test():
     p.owned_clothing = {shop.clothing_id(0, 5): [0xff0000, 0x00ff00]}
     p.worn[0], p.fur = 5, 7
     assert p.look_string() == '7;5_ff0000+ff00,0,0,0,0,0,0,0,0,0,0,0'
+
+    import account, tempfile, zlib
+    account.DB_FILE = tempfile.mktemp()
+    try:
+        assert account.create('Mouse', 'a@b.cd', 'hash') is None
+        assert account.create('MOUSE', '', 'x') == account.NAME_TAKEN
+        assert account.create('Other', 'A@B.CD', 'x') == account.EMAIL_TAKEN
+        assert account.check('mouse', 'hash') == account.check('a@b.cd', 'hash') == 'Mouse'
+        assert account.check('Mouse', 'wrong') is None
+    finally:
+        os.remove(account.DB_FILE)
+    assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \
+        [True, True, False, False, False, False, False]
+    image = PacketReader(bytes(account.captcha_packet('ABCD').data[2:]))
+    image = PacketReader(zlib.decompress(image.take(image.int())))
+    assert image.byte() == 0 and image.short() * image.short() == image.short() == len(image.rest()) // 4
 
 
 if __name__ == '__main__':

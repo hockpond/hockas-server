@@ -1,7 +1,8 @@
 """A connected client: login, gameplay packets, chat and commands (shop handlers come from ShopPlayer)."""
 import asyncio, itertools, struct, time
 
-import shop
+import account, shop
+from account import AccountPlayer
 from protocol import Packet, PacketReader, encode_varint, legacy_packet
 from room import Room, rooms
 from shop import ShopPlayer
@@ -28,8 +29,10 @@ FROM_CLIENT = {
     (8, 1): 'on_emote',
     (4, 9): 'on_crouch',
     **shop.FROM_CLIENT,
+    **account.FROM_CLIENT,
 }
-NOT_LOGGED = {(26, 26), (149, 26), (8, 30), (26, 13), (100, 2)}  # keep-alives and per-frame spam
+NOT_LOGGED = {(26, 26), (149, 26), (8, 30), (26, 13), (100, 2),  # keep-alives and per-frame spam
+              (26, 8), (26, 7)}  # carry password hashes
 
 # Packets the server sends (category, code).
 HANDSHAKE_OK = (26, 3)
@@ -47,7 +50,7 @@ LEGACY_PLAYER_DIED = (8, 5)
 next_player_id = itertools.count(1)
 
 
-class Player(ShopPlayer):
+class Player(ShopPlayer, AccountPlayer):
     def __init__(self, reader, writer):
         self.reader, self.writer = reader, writer
         self.id, self.name, self.room, self.score = next(next_player_id), GUEST_NAME, None, 0
@@ -125,16 +128,33 @@ class Player(ShopPlayer):
         print(f'   client error after {data[0]},{data[1]}: {data[data.find(b"__"):].decode("utf8", "replace")}', flush=True)
 
     def on_login(self, packet):
+        if self.room:
+            return
         login = packet.block()
         requested_name = login.utf()
         login.byte()
-        login.utf()  # password hash
+        client_hash = login.utf()
         login.utf()  # client url
         room = login.utf() or '1'
-        taken = {p.name for r in rooms.values() for p in r.players}
-        base = requested_name if requested_name and not requested_name.startswith('*') else GUEST_NAME
-        self.name = next(n for n in [base] + [f'{base}_{i}' for i in range(2, 999)] if n not in taken)
-        self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(False)
+        if client_hash:
+            name = account.check(requested_name.strip(), client_hash)
+            if not name:
+                print(f'   login failed: {requested_name}', flush=True)
+                return self.send_login_result(account.WRONG_LOGIN)
+            if name in self.online_names():
+                return self.send_login_result(account.ALREADY_CONNECTED)
+            return self.finish_login(name, registered=True, room=room)
+        taken = self.online_names()
+        base = '*' + requested_name.lstrip('*') if requested_name.strip('*') else GUEST_NAME
+        self.finish_login(next(n for n in [base] + [f'{base}_{i}' for i in range(2, 999)] if n not in taken), False, room)
+
+    def online_names(self):
+        return {p.name for r in rooms.values() for p in r.players}
+
+    def finish_login(self, name, registered, room):
+        print(f'   logged in: {name}' + ('' if registered else ' (guest)'), flush=True)
+        self.name = name
+        self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.join_room(room)
 
