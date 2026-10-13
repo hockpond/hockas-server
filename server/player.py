@@ -151,12 +151,18 @@ class Player(ShopPlayer, AccountPlayer):
         base = '*' + requested_name.lstrip('*') if requested_name.strip('*') else GUEST_NAME
         self.finish_login(next(n for n in [base] + [f'{base}_{i}' for i in range(2, 999)] if n not in taken), False, room)
 
+    def save_balance(self):
+        if not self.name.startswith('*'):
+            account.save_balance(self.name, self.cheese_coins, self.strawberries)
+
     def online_names(self):
         return {p.name for r in rooms.values() for p in r.players}
 
     def finish_login(self, name, registered, room):
         print(f'   logged in: {name}' + ('' if registered else ' (guest)'), flush=True)
         self.name = name
+        if registered:
+            self.cheese_coins, self.strawberries = account.balance(name)
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.join_room(room)
@@ -190,6 +196,7 @@ class Player(ShopPlayer, AccountPlayer):
             place = room.finished_count
             if self.has_cheese:
                 self.cheese_coins += CHEESE_PER_HOLE
+                self.save_balance()
                 self.send(Packet(CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
                 if not self.name.startswith('*'):
                     account.add_stats(self.name, CHEESE_PER_HOLE, int(place == 1))
