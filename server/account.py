@@ -5,6 +5,7 @@ from protocol import Packet
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 NAME_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 PBKDF2_ROUNDS = 200_000
+STATS = {'cheese', 'firsts'}
 
 FROM_CLIENT = {
     (26, 20): 'on_request_captcha',
@@ -31,9 +32,12 @@ def db():
     conn = sqlite3.connect(DB_FILE)
     conn.execute('CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
                   ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB, created INTEGER)')
-    if 'created' not in {row[1] for row in conn.execute('PRAGMA table_info(accounts)')}:
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(accounts)')}
+    if 'created' not in columns:
         conn.execute('ALTER TABLE accounts ADD COLUMN created INTEGER')
         conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
+    for stat in STATS - columns:
+        conn.execute(f'ALTER TABLE accounts ADD COLUMN {stat} INTEGER NOT NULL DEFAULT 0')
     return conn
 
 
@@ -49,7 +53,7 @@ def create(name, email, client_hash):
             return NAME_TAKEN
         if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
             return EMAIL_TAKEN
-        conn.execute('INSERT INTO accounts VALUES (?, ?, ?, ?, ?)',
+        conn.execute('INSERT INTO accounts (name, email, salt, password, created) VALUES (?, ?, ?, ?, ?)',
                      (name, email or None, salt, stretch(client_hash, salt), int(time.time())))
 
 
@@ -60,10 +64,14 @@ def check(login, client_hash):
         return row[0]
 
 
-def created_at(name):
+def profile(name):
     with db() as conn:
-        row = conn.execute('SELECT created FROM accounts WHERE name = ?', (name,)).fetchone()
-    return row and row[0]
+        return conn.execute('SELECT name, created, cheese, firsts FROM accounts WHERE name = ?', (name,)).fetchone()
+
+
+def add_stats(name, cheese, firsts):
+    with db() as conn:
+        conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ? WHERE name = ?', (cheese, firsts, name))
 
 
 def normalize_name(name):

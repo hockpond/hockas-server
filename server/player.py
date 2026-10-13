@@ -47,6 +47,7 @@ PLAYER_EMOTE = (8, 1)
 PLAYER_CROUCH = (4, 9)
 LEGACY_PLAYER_DIED = (8, 5)
 PROFILE = (8, 16)
+CURRENCY_GAIN = (8, 2)
 
 next_player_id = itertools.count(1)
 
@@ -156,7 +157,6 @@ class Player(ShopPlayer, AccountPlayer):
     def finish_login(self, name, registered, room):
         print(f'   logged in: {name}' + ('' if registered else ' (guest)'), flush=True)
         self.name = name
-        self.registered_at = account.created_at(name) if registered else 0
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.join_room(room)
@@ -186,9 +186,13 @@ class Player(ShopPlayer, AccountPlayer):
         hole_type = packet.byte()
         if self.is_current_round(packet) and (self.has_cheese or self.is_shaman) and not self.is_dead and not self.has_finished:
             room = self.room
-            self.cheese_coins += CHEESE_PER_HOLE
             self.has_finished, room.finished_count = True, room.finished_count + 1
             place = room.finished_count
+            if self.has_cheese:
+                self.cheese_coins += CHEESE_PER_HOLE
+                self.send(Packet(CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
+                if not self.name.startswith('*'):
+                    account.add_stats(self.name, CHEESE_PER_HOLE, int(place == 1))
             self.score += HOLE_POINTS.get(place, OTHER_PLACE_POINTS)
             centiseconds = int((time.monotonic() - room.round_started_at) * 100)
             room.broadcast(Packet(PLAYER_FINISHED).byte(hole_type).int(self.id).short(self.score).byte(place)
@@ -224,14 +228,16 @@ class Player(ShopPlayer, AccountPlayer):
             self.send_profile(argument or self.name)
 
     def send_profile(self, name):
-        target = next((p for r in rooms.values() for p in r.players if p.name.lower() == name.lower()), None)
-        if not target or target.name.startswith('*'):
+        row = account.profile(name)
+        if not row:
             return
-        p = Packet(PROFILE).utf(target.name).int(0).int(target.registered_at).byte(0).byte(0).utf('').utf('')
-        for _ in range(10):
-            p.int(0)
+        name, created, cheese, firsts = row
+        online = next((p for r in rooms.values() for p in r.players if p.name == name), None)
+        p = Packet(PROFILE).utf(name).int(0).int(created).byte(0).byte(0).utf('').utf('')
+        for stat in (0, 0, firsts, cheese, 0, 0, 0, 0, 0, 0):  # client: ProfileWindow.showPlayerProfile statValuePairs
+            p.int(stat)
         p.short(0).short(0)
-        p.utf(target.look_string()).short(1)
+        p.utf(online.look_string() if online else '1;0').short(1)
         p.short(0)
         p.byte(0).byte(0).byte(0)
         self.send(p.bool(False).int(0).short(0))
