@@ -4,6 +4,7 @@ import asyncio, random, time
 from protocol import Packet, legacy_packet
 
 ROUND_SECONDS = 120
+NEXT_ROUND_DELAY = 1
 VANILLA_MAPS = range(0, 211)  # ponytail: assumes every code in this range is a built-in map; prune if one fails to load
 
 JOINED_ROOM = (5, 21)
@@ -34,7 +35,8 @@ class Room:
             self.start_round()
             try:
                 await asyncio.wait_for(self.round_over.wait(), ROUND_SECONDS)
-                await asyncio.sleep(3)
+                if self.forced_next_map is None:
+                    await asyncio.sleep(NEXT_ROUND_DELAY)
             except asyncio.TimeoutError:
                 pass
         rooms.pop(self.name, None)
