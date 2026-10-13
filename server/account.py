@@ -1,4 +1,4 @@
-import hashlib, hmac, os, random, re, sqlite3, struct, zlib
+import hashlib, hmac, os, random, re, sqlite3, struct, time, zlib
 
 from protocol import Packet
 
@@ -30,7 +30,10 @@ FONT = {
 def db():
     conn = sqlite3.connect(DB_FILE)
     conn.execute('CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
-                  ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB)')
+                  ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB, created INTEGER)')
+    if 'created' not in {row[1] for row in conn.execute('PRAGMA table_info(accounts)')}:
+        conn.execute('ALTER TABLE accounts ADD COLUMN created INTEGER')
+        conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
     return conn
 
 
@@ -46,7 +49,8 @@ def create(name, email, client_hash):
             return NAME_TAKEN
         if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
             return EMAIL_TAKEN
-        conn.execute('INSERT INTO accounts VALUES (?, ?, ?, ?)', (name, email or None, salt, stretch(client_hash, salt)))
+        conn.execute('INSERT INTO accounts VALUES (?, ?, ?, ?, ?)',
+                     (name, email or None, salt, stretch(client_hash, salt), int(time.time())))
 
 
 def check(login, client_hash):
@@ -54,6 +58,12 @@ def check(login, client_hash):
         row = conn.execute('SELECT name, salt, password FROM accounts WHERE name = ? OR email = ?', (login, login)).fetchone()
     if row and hmac.compare_digest(stretch(client_hash, row[1]), row[2]):
         return row[0]
+
+
+def created_at(name):
+    with db() as conn:
+        row = conn.execute('SELECT created FROM accounts WHERE name = ?', (name,)).fetchone()
+    return row and row[0]
 
 
 def normalize_name(name):

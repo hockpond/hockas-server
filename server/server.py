@@ -43,6 +43,7 @@ def test():
         assert account.create('Other', 'A@B.CD', 'x') == account.EMAIL_TAKEN
         assert account.check('mouse', 'hash') == account.check('a@b.cd', 'hash') == 'Mouse'
         assert account.check('Mouse', 'wrong') is None
+        assert account.created_at('mouse') > 1_700_000_000
     finally:
         os.remove(account.DB_FILE)
     assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \
