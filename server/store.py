@@ -1,0 +1,121 @@
+"""Registered accounts in SQLite: credentials, stats, progression and the saved inventory."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Dict, Iterator, Optional, Tuple
+
+from inventory import STARTING_CHEESE, STARTING_FRAISE
+
+DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
+PBKDF2_ROUNDS = 200_000
+ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
+                 'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'"}
+
+
+class NameTaken(Exception):
+    pass
+
+
+class EmailTaken(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Account:
+    name: str
+    created: int
+    cheese: int
+    firsts: int
+    xp: int
+    title: int
+    shop_cheese: int
+    shop_fraise: int
+    items: dict
+    skills: Dict[int, int]
+
+
+def stretch(client_hash: str, salt: bytes) -> bytes:
+    """The client sends a salted SHA-256 (PasswordHasher), which is password-equivalent: never store it as is."""
+    return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, PBKDF2_ROUNDS)
+
+
+class AccountStore:
+    def __init__(self, path: str = DEFAULT_PATH):
+        self.path = path
+        with self._connect() as conn:
+            self._migrate(conn)
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(self.path)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        conn.execute('CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
+                     ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB, created INTEGER)')
+        columns = {row[1] for row in conn.execute('PRAGMA table_info(accounts)')}
+        if 'created' not in columns:
+            conn.execute('ALTER TABLE accounts ADD COLUMN created INTEGER')
+            conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
+        for column in ADDED_COLUMNS.keys() - columns:
+            conn.execute(f'ALTER TABLE accounts ADD COLUMN {column} NOT NULL DEFAULT {ADDED_COLUMNS[column]}')
+
+    def create(self, name: str, email: str, client_hash: str) -> None:
+        salt = os.urandom(16)
+        with self._connect() as conn:
+            if conn.execute('SELECT 1 FROM accounts WHERE name = ?', (name,)).fetchone():
+                raise NameTaken(name)
+            if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
+                raise EmailTaken(email)
+            conn.execute('INSERT INTO accounts (name, email, salt, password, created) VALUES (?, ?, ?, ?, ?)',
+                         (name, email or None, salt, stretch(client_hash, salt), int(time.time())))
+
+    def authenticate(self, login: str, client_hash: str) -> Optional[str]:
+        """Account name when `login` (name or email) and the password match."""
+        with self._connect() as conn:
+            row = conn.execute('SELECT name, salt, password FROM accounts WHERE name = ? OR email = ?',
+                               (login, login)).fetchone()
+        if row and hmac.compare_digest(stretch(client_hash, row[1]), row[2]):
+            return row[0]
+        return None
+
+    def get(self, name: str) -> Optional[Account]:
+        with self._connect() as conn:
+            row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, shop_items,'
+                               ' skills FROM accounts WHERE name = ?', (name,)).fetchone()
+        if not row:
+            return None
+        skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
+        return Account(*row[:8], items=json.loads(row[8]), skills=skills)
+
+    def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
+        """Adds to the totals and returns the new (cheese, firsts, xp)."""
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ?, xp = xp + ? WHERE name = ?',
+                         (cheese, firsts, xp, name))
+            return conn.execute('SELECT cheese, firsts, xp FROM accounts WHERE name = ?', (name,)).fetchone()
+
+    def save_inventory(self, name: str, cheese: int, strawberries: int, items: dict) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET shop_cheese = ?, shop_fraise = ?, shop_items = ? WHERE name = ?',
+                         (cheese, strawberries, json.dumps(items), name))
+
+    def save_skills(self, name: str, skills: Dict[int, int]) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET skills = ? WHERE name = ?', (json.dumps(skills), name))
+
+    def set_title(self, name: str, title: int) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET title = ? WHERE name = ?', (title, name))

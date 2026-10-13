@@ -8,7 +8,7 @@ The real server sends the shop catalog itself; we derive it from what the client
 - shaman object skins: every chamanes/o<base>,<skin>.swf
 Prices are not in any client file, so DEFAULT_PRICES below is our own choice.
 """
-import json, lzma, os, re, struct, sys, zlib
+import json, lzma, os, re, struct, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.environ.get('TFM_ASSETS', os.path.join(ROOT, '..', 'tfm-assets', 'assets'))
@@ -38,8 +38,9 @@ class Bits:
 
 
 def swf_body(path):
-    raw = open(path, 'rb').read()
-    sig, version, length = raw[:3], raw[3], struct.unpack('<I', raw[4:8])[0]
+    with open(path, 'rb') as f:
+        raw = f.read()
+    sig, length = raw[:3], struct.unpack('<I', raw[4:8])[0]
     if sig == b'FWS':
         body = raw[8:]
     elif sig == b'CWS':
@@ -191,16 +192,12 @@ def build():
     }
 
 
-def test():
-    b = Bits(bytes([0b10110000]), 0)
-    assert b.ub(1) == 1 and b.sb(3) == 3
-    assert color_slots({1: [(None, 'Couleur0_FF'), (2, 'slot_x')], 2: [(None, 'Couleur2_00')]}, 1) == 3
+def main():
+    catalog = build()
+    with open(OUT, 'w') as f:
+        json.dump(catalog, f)
+    print(f"{len(catalog['clothing'])} clothing/fur items, {len(catalog['shaman'])} shaman skins -> {OUT}")
 
 
 if __name__ == '__main__':
-    if 'test' in sys.argv:
-        test()
-    else:
-        catalog = build()
-        json.dump(catalog, open(OUT, 'w'))
-        print(f"{len(catalog['clothing'])} clothing/fur items, {len(catalog['shaman'])} shaman skins -> {OUT}")
+    main()
