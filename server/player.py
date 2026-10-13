@@ -69,8 +69,9 @@ class Player(ShopPlayer, AccountPlayer):
                      .short(0)                       # title id
                      .byte(0)                        # title stars
                      .byte(0)                        # gender
+                     .utf('')                        # avatar
                      .utf(self.look_string())
-                     .utf('').bool(False)
+                     .bool(False)
                      .int(0x78583A)                  # fur color
                      .int(0x95D9D6)                  # shaman color
                      .int(0).int(0).raw(b'\x00').data)
