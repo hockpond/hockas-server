@@ -4,7 +4,7 @@ import asyncio, random, time
 from protocol import Packet, legacy_packet
 
 ROUND_SECONDS = 120
-NEXT_ROUND_DELAY = 3
+COUNTDOWN_SECONDS = 3
 VANILLA_MAPS = range(0, 211)  # ponytail: assumes every code in this range is a built-in map; prune if one fails to load
 
 JOINED_ROOM = (5, 21)
@@ -13,7 +13,7 @@ PLAYER_LIST = (144, 1)
 PLAYER_JOINED = (144, 2)
 SHAMAN_INFO = (8, 11)
 ROUND_TIME = (5, 22)
-HIDE_LOADING_SCREEN = (5, 10)
+START_ROUND = (5, 10)
 LEGACY_PLAYER_LEFT = (8, 7)
 
 rooms = {}
@@ -31,31 +31,33 @@ class Room:
                 player.send(packet)
 
     async def run_rounds(self):
+        countdown = False
         while self.players:
-            self.start_round()
+            self.start_round(countdown)
+            if countdown:
+                await asyncio.sleep(COUNTDOWN_SECONDS)
+                self.broadcast(Packet(START_ROUND).bool(False))
             try:
                 await asyncio.wait_for(self.round_over.wait(), ROUND_SECONDS)
-                if self.forced_next_map is None:
-                    self.broadcast(Packet(ROUND_TIME).short(NEXT_ROUND_DELAY))
-                    await asyncio.sleep(NEXT_ROUND_DELAY)
             except asyncio.TimeoutError:
                 pass
+            countdown = self.forced_next_map is None
         rooms.pop(self.name, None)
 
-    def start_round(self):
+    def start_round(self, countdown):
         self.round_code = (self.round_code + 1) % 128
         self.map_code = self.forced_next_map if self.forced_next_map is not None else random.choice(VANILLA_MAPS)
         self.forced_next_map = None
-        self.round_started_at, self.finished_count = time.monotonic(), 0
+        self.round_started_at, self.finished_count = time.monotonic() + countdown * COUNTDOWN_SECONDS, 0
         self.round_over.clear()
         for player in self.players:
             player.is_dead = player.has_finished = player.has_cheese = player.is_shaman = False
         if len(self.players) > 1:
             max(self.players, key=lambda p: (p.score, random.random())).is_shaman = True
         for player in self.players:
-            self.send_round_state(player)
+            self.send_round_state(player, countdown)
 
-    def send_round_state(self, player):
+    def send_round_state(self, player, countdown=False):
         seconds_left = max(1, int(ROUND_SECONDS - (time.monotonic() - self.round_started_at)))
         player.send(Packet(NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
                     .int(0)            # map XML length: 0 = vanilla map built into the client
@@ -67,7 +69,7 @@ class Room:
         player.send(Packet(SHAMAN_INFO).int(shaman_id).int(0)  # second shaman id
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
         player.send(Packet(ROUND_TIME).short(seconds_left))
-        player.send(Packet(HIDE_LOADING_SCREEN).bool(False))
+        player.send(Packet(START_ROUND).bool(countdown))
 
     def add_player(self, player):
         self.players.append(player)
