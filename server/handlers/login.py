@@ -59,7 +59,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
     player.send(Packet(Outgoing.UNLOCKED_EMOJIS).varint(0))
     send_fur_preload(player)
     if registered:
-        send_skills(player, False)  # before the level: the client counts free skill points when the level arrives
+        send_skills(player, False)
         send_level(player)
     player.join_room(room)
 
