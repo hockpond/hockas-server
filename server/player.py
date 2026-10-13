@@ -46,6 +46,7 @@ CHAT_MESSAGE = (6, 6)
 PLAYER_EMOTE = (8, 1)
 PLAYER_CROUCH = (4, 9)
 LEGACY_PLAYER_DIED = (8, 5)
+PROFILE = (8, 16)
 
 next_player_id = itertools.count(1)
 
@@ -154,6 +155,7 @@ class Player(ShopPlayer, AccountPlayer):
     def finish_login(self, name, registered, room):
         print(f'   logged in: {name}' + ('' if registered else ' (guest)'), flush=True)
         self.name = name
+        self.registered_at = account.created_at(name) if registered else 0
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.join_room(room)
@@ -217,6 +219,21 @@ class Player(ShopPlayer, AccountPlayer):
         elif command == 'np' and argument.lstrip('@').isdigit() and self.room:
             self.room.forced_next_map = int(argument.lstrip('@'))
             self.room.round_over.set()
+        elif command == 'profil':
+            self.send_profile(argument or self.name)
+
+    def send_profile(self, name):
+        target = next((p for r in rooms.values() for p in r.players if p.name.lower() == name.lower()), None)
+        if not target or target.name.startswith('*'):
+            return
+        p = Packet(PROFILE).utf(target.name).int(0).int(target.registered_at).byte(0).byte(0).utf('').utf('')
+        for _ in range(10):
+            p.int(0)
+        p.short(0).short(0)
+        p.utf(target.look_string()).short(1)
+        p.short(0)
+        p.byte(0).byte(0).byte(0)
+        self.send(p.bool(False).int(0).short(0))
 
     def on_join_room_request(self, packet):
         packet.utf()  # community
