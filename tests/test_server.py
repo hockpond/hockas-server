@@ -67,6 +67,13 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
                 result = await second.wait_for(Outgoing.LOGIN_RESULT)
                 self.assertEqual(result.byte(), LoginResult.ALREADY_CONNECTED)
 
+    async def test_skills_arrive_before_level(self):
+        async with Client(self.port) as client:
+            await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            codes = [(p[0], p[1]) for p in client.received]
+            self.assertLess(codes.index(Outgoing.SKILLS), codes.index(Outgoing.LEVEL))
+
     async def test_taken_name(self):
         self.store.create('Mouse', '', 'x')
         async with Client(self.port) as client:
