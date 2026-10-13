@@ -46,7 +46,7 @@ def test():
         assert account.add_stats('Mouse', 3, 1, 40) == (3, 1, 40)
         name, created, cheese, firsts, xp, title, look = account.profile('mouse')
         assert (name, cheese, firsts) == ('Mouse', 3, 1) and created > 1_700_000_000
-        assert account.load_shop('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE, {}) and look is None
+        assert account.load_shop('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE, {}) and look == {}
         p.owned_shaman_items, p.equipped_shaman_items = {501: [1, 2]}, {501}
         account.save_shop('mouse', 12, 3, p.shop_items())
         q = Player(None, None)
@@ -54,7 +54,9 @@ def test():
         q.load_shop_items(items)
         account.save_skills('Mouse', {3: 2})
         assert account.load_skills('mouse') == {3: 2}
-        assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[6]
+        assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[6]['look']
+        p.owned_clothing[shop.clothing_id(shop.FUR_CATEGORY, 27)] = None
+        assert p.badges() == [2]
     finally:
         os.remove(account.DB_FILE)
 
