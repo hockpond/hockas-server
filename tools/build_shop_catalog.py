@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build server/shop_catalog.json from the graphics libraries in assets/ (run tools/mirror.py first).
+"""Build server/shop_catalog.json from the graphics libraries in the tfm-assets checkout (run its tools/mirror.py first).
 
 The real server sends the shop catalog itself; we derive it from what the client can actually draw:
 - clothing: every `$Costume_<category>_<index>` symbol in the x_bibliotheques libraries; its colour slot
@@ -11,7 +11,9 @@ Prices are not in any client file, so DEFAULT_PRICES below is our own choice.
 import json, lzma, os, re, struct, sys, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIBS = os.path.join(ROOT, 'assets', 'www.transformice.com', 'images', 'x_bibliotheques')
+ASSETS = os.environ.get('TFM_ASSETS', os.path.join(ROOT, '..', 'tfm-assets', 'assets'))
+LIBS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_bibliotheques')
+BANNERS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_transformice', 'x_banniere')
 OUT = os.path.join(ROOT, 'server', 'shop_catalog.json')
 BUILTIN_FUR_MAX = 217
 
@@ -185,6 +187,7 @@ def build():
         'clothing': [[cat, idx, slots, c, s] for (cat, idx), slots in sorted(clothing.items())]
                     + [[22, fur, 0, fc, fs] for fur in sorted(furs) if fur > 1],
         'shaman': [[base, skin, slots, sc, ss] for base, skin, slots in sorted(shaman)],
+        'banners': sorted(int(f[:-4]) for f in os.listdir(BANNERS) if f.endswith('.png') and f[:-4].isdigit()),
     }
 
 

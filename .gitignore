@@ -5,3 +5,4 @@ assets/*
 !assets/manifest.txt
 assets-src/
 server/accounts.db
+.DS_Store
