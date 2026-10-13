@@ -7,7 +7,7 @@ DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db'
 NAME_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 PBKDF2_ROUNDS = 200_000
 COLUMN_DEFAULTS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
-                   'shop_items': "'{}'", 'xp': 0, 'title': 0}
+                   'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'"}
 
 FROM_CLIENT = {
     (26, 20): 'on_request_captcha',
@@ -78,6 +78,16 @@ def add_stats(name, cheese, firsts, xp):
         conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ?, xp = xp + ? WHERE name = ?',
                      (cheese, firsts, xp, name))
         return conn.execute('SELECT cheese, firsts, xp FROM accounts WHERE name = ?', (name,)).fetchone()
+
+
+def load_skills(name):
+    with db() as conn:
+        return {int(k): v for k, v in json.loads(conn.execute('SELECT skills FROM accounts WHERE name = ?', (name,)).fetchone()[0]).items()}
+
+
+def save_skills(name, skills):
+    with db() as conn:
+        conn.execute('UPDATE accounts SET skills = ? WHERE name = ?', (json.dumps(skills), name))
 
 
 def set_title(name, title):

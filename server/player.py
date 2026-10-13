@@ -28,6 +28,8 @@ FROM_CLIENT = {
     (5, 38): 'on_join_room_request',
     (8, 1): 'on_emote',
     (4, 9): 'on_crouch',
+    (8, 21): 'on_upgrade_skill',
+    (8, 22): 'on_reset_skills',
     **shop.FROM_CLIENT,
     **account.FROM_CLIENT,
 }
@@ -51,6 +53,8 @@ CURRENCY_GAIN = (8, 2)
 LEVEL = (8, 8)
 XP_GAIN = (8, 9)
 TITLE_CHANGED = (100, 72)
+SKILLS = (8, 22)
+UNLOCKED_EMOJIS = (144, 44)
 LEGACY_TITLE_UNLOCKED = (8, 14)
 
 next_player_id = itertools.count(1)
@@ -60,6 +64,7 @@ class Player(ShopPlayer, AccountPlayer):
     def __init__(self, reader, writer):
         self.reader, self.writer = reader, writer
         self.id, self.name, self.room, self.score, self.title = next(next_player_id), GUEST_NAME, None, 0, 0
+        self.xp, self.skills = 0, {}
         self.is_dead = self.has_finished = self.has_cheese = self.is_shaman = False
         self.init_shop()
 
@@ -170,12 +175,34 @@ class Player(ShopPlayer, AccountPlayer):
         if registered:
             self.cheese_coins, self.strawberries, items = account.load_shop(name)
             self.load_shop_items(items)
-            _, _, cheese, firsts, xp, self.title, _ = account.profile(name)
+            _, _, cheese, firsts, self.xp, self.title, _ = account.profile(name)
+            self.skills = account.load_skills(name)
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
+        self.send(Packet(UNLOCKED_EMOJIS).varint(0))
         if registered:
-            self.send_level(xp, 0)
+            self.send_level(self.xp, 0)
+            self.send_skills(False)
         self.join_room(room)
+
+    def send_skills(self, open_tree):
+        p = Packet(SKILLS).byte(len(self.skills))
+        for skill_id, level in self.skills.items():
+            p.byte(skill_id).byte(level)
+        self.send(p.bool(open_tree))
+
+    def on_upgrade_skill(self, packet):
+        skill_id = packet.byte()
+        if not self.name.startswith('*') and progress.can_upgrade_skill(self.skills, skill_id, progress.level_progress(self.xp)[0]):
+            self.skills[skill_id] = self.skills.get(skill_id, 0) + 1
+            account.save_skills(self.name, self.skills)
+        self.send_skills(True)
+
+    def on_reset_skills(self, packet):
+        if not self.name.startswith('*'):
+            self.skills = {}
+            account.save_skills(self.name, self.skills)
+        self.send_skills(True)
 
     def send_level(self, total_xp, gained):
         level, xp, needed = progress.level_progress(total_xp)
@@ -184,12 +211,12 @@ class Player(ShopPlayer, AccountPlayer):
             self.send(Packet(XP_GAIN).int(gained))
 
     def add_progress(self, first):
-        cheese, firsts, xp = account.add_stats(self.name, CHEESE_PER_HOLE, int(first), progress.XP_PER_CHEESE)
+        cheese, firsts, self.xp = account.add_stats(self.name, CHEESE_PER_HOLE, int(first), progress.XP_PER_CHEESE)
         old = progress.unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - int(first))
         for title in progress.unlocked_titles(cheese, firsts):
             if title not in old:
                 self.room.broadcast(legacy_packet(LEGACY_TITLE_UNLOCKED, self.id, title, 1, 0))
-        self.send_level(xp, progress.XP_PER_CHEESE)
+        self.send_level(self.xp, progress.XP_PER_CHEESE)
 
     # gameplay
 
