@@ -1,7 +1,7 @@
 """A connected client: login, gameplay packets, chat and commands (shop handlers come from ShopPlayer)."""
 import asyncio, itertools, struct, time
 
-import account, shop
+import account, progress, shop
 from account import AccountPlayer
 from protocol import Packet, PacketReader, encode_varint, legacy_packet
 from room import Room, rooms
@@ -48,6 +48,10 @@ PLAYER_CROUCH = (4, 9)
 LEGACY_PLAYER_DIED = (8, 5)
 PROFILE = (8, 16)
 CURRENCY_GAIN = (8, 2)
+LEVEL = (8, 8)
+XP_GAIN = (8, 9)
+TITLE_CHANGED = (100, 72)
+LEGACY_TITLE_UNLOCKED = (8, 14)
 
 next_player_id = itertools.count(1)
 
@@ -55,7 +59,7 @@ next_player_id = itertools.count(1)
 class Player(ShopPlayer, AccountPlayer):
     def __init__(self, reader, writer):
         self.reader, self.writer = reader, writer
-        self.id, self.name, self.room, self.score = next(next_player_id), GUEST_NAME, None, 0
+        self.id, self.name, self.room, self.score, self.title = next(next_player_id), GUEST_NAME, None, 0, 0
         self.is_dead = self.has_finished = self.has_cheese = self.is_shaman = False
         self.init_shop()
 
@@ -67,8 +71,8 @@ class Player(ShopPlayer, AccountPlayer):
         """One entry of the player list (client: PlayerInfo)."""
         return bytes(Packet(b'').utf(self.name).int(self.id).bool(self.is_shaman)
                      .byte(int(self.is_dead or self.has_finished)).short(self.score).byte(int(self.has_cheese))
-                     .short(0)                       # title id
-                     .byte(0)                        # title stars
+                     .short(self.title)
+                     .byte(1)                        # title stars
                      .byte(0)                        # gender
                      .utf('')                        # avatar
                      .utf(self.look_string())
@@ -166,9 +170,26 @@ class Player(ShopPlayer, AccountPlayer):
         if registered:
             self.cheese_coins, self.strawberries, items = account.load_shop(name)
             self.load_shop_items(items)
+            _, _, cheese, firsts, xp, self.title, _ = account.profile(name)
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
+        if registered:
+            self.send_level(xp, 0)
         self.join_room(room)
+
+    def send_level(self, total_xp, gained):
+        level, xp, needed = progress.level_progress(total_xp)
+        self.send(Packet(LEVEL).short(level - 1).int(max(0, xp - gained)).int(needed))
+        if gained:
+            self.send(Packet(XP_GAIN).int(gained))
+
+    def add_progress(self, first):
+        cheese, firsts, xp = account.add_stats(self.name, CHEESE_PER_HOLE, int(first), progress.XP_PER_CHEESE)
+        old = progress.unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - int(first))
+        for title in progress.unlocked_titles(cheese, firsts):
+            if title not in old:
+                self.room.broadcast(legacy_packet(LEGACY_TITLE_UNLOCKED, self.id, title, 1, 0))
+        self.send_level(xp, progress.XP_PER_CHEESE)
 
     # gameplay
 
@@ -202,7 +223,7 @@ class Player(ShopPlayer, AccountPlayer):
                 self.save_shop()
                 self.send(Packet(CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
                 if not self.name.startswith('*'):
-                    account.add_stats(self.name, CHEESE_PER_HOLE, int(place == 1))
+                    self.add_progress(place == 1)
             self.score += HOLE_POINTS.get(place, OTHER_PLACE_POINTS)
             centiseconds = int((time.monotonic() - room.round_started_at) * 100)
             room.broadcast(Packet(PLAYER_FINISHED).byte(hole_type).int(self.id).short(self.score).byte(place)
@@ -236,18 +257,27 @@ class Player(ShopPlayer, AccountPlayer):
             self.room.round_over.set()
         elif command == 'profil':
             self.send_profile(argument or self.name)
+        elif command == 'titre' and argument.isdigit() and not self.name.startswith('*'):
+            _, _, cheese, firsts, *_ = account.profile(self.name)
+            if int(argument) in progress.unlocked_titles(cheese, firsts):
+                self.title = int(argument)
+                account.set_title(self.name, self.title)
+                self.send(Packet(TITLE_CHANGED).byte(0).short(self.title))
 
     def send_profile(self, name):
         row = account.profile(name)
         if not row:
             return
-        name, created, cheese, firsts, look = row
+        name, created, cheese, firsts, xp, title, look = row
+        titles = progress.unlocked_titles(cheese, firsts)
         online = next((p for r in rooms.values() for p in r.players if p.name == name), None)
         p = Packet(PROFILE).utf(name).int(0).int(created).byte(0).byte(0).utf('').utf('')
         for stat in (0, 0, firsts, cheese, 0, 0, 0, 0, 0, 0):  # client: ProfileWindow.showPlayerProfile statValuePairs
             p.int(stat)
-        p.short(0).short(0)
-        p.utf(online.look_string() if online else look or '1;0').short(1)
+        p.short(title).short(len(titles))
+        for t in titles:
+            p.short(t).byte(1)
+        p.utf(online.look_string() if online else look or '1;0').short(progress.level_progress(xp)[0])
         p.short(0)
         p.byte(0).byte(0).byte(0)
         self.send(p.bool(False).int(0).short(0))
