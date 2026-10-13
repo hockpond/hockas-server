@@ -1,4 +1,4 @@
-import hashlib, hmac, os, random, re, sqlite3, struct, time, zlib
+import hashlib, hmac, json, os, random, re, sqlite3, struct, time, zlib
 
 from protocol import Packet
 from shop import STARTING_CHEESE, STARTING_FRAISE
@@ -6,7 +6,8 @@ from shop import STARTING_CHEESE, STARTING_FRAISE
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 NAME_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 PBKDF2_ROUNDS = 200_000
-COLUMN_DEFAULTS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE}
+COLUMN_DEFAULTS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
+                   'shop_items': "'{}'"}
 
 FROM_CLIENT = {
     (26, 20): 'on_request_captcha',
@@ -38,7 +39,7 @@ def db():
         conn.execute('ALTER TABLE accounts ADD COLUMN created INTEGER')
         conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
     for column in COLUMN_DEFAULTS.keys() - columns:
-        conn.execute(f'ALTER TABLE accounts ADD COLUMN {column} INTEGER NOT NULL DEFAULT {COLUMN_DEFAULTS[column]}')
+        conn.execute(f'ALTER TABLE accounts ADD COLUMN {column} NOT NULL DEFAULT {COLUMN_DEFAULTS[column]}')
     return conn
 
 
@@ -67,7 +68,8 @@ def check(login, client_hash):
 
 def profile(name):
     with db() as conn:
-        return conn.execute('SELECT name, created, cheese, firsts FROM accounts WHERE name = ?', (name,)).fetchone()
+        row = conn.execute('SELECT name, created, cheese, firsts, shop_items FROM accounts WHERE name = ?', (name,)).fetchone()
+    return row and (*row[:4], json.loads(row[4]).get('look'))
 
 
 def add_stats(name, cheese, firsts):
@@ -75,14 +77,17 @@ def add_stats(name, cheese, firsts):
         conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ? WHERE name = ?', (cheese, firsts, name))
 
 
-def balance(name):
+def load_shop(name):
     with db() as conn:
-        return conn.execute('SELECT shop_cheese, shop_fraise FROM accounts WHERE name = ?', (name,)).fetchone()
+        cheese, fraise, items = conn.execute('SELECT shop_cheese, shop_fraise, shop_items FROM accounts WHERE name = ?',
+                                             (name,)).fetchone()
+    return cheese, fraise, json.loads(items)
 
 
-def save_balance(name, cheese, fraise):
+def save_shop(name, cheese, fraise, items):
     with db() as conn:
-        conn.execute('UPDATE accounts SET shop_cheese = ?, shop_fraise = ? WHERE name = ?', (cheese, fraise, name))
+        conn.execute('UPDATE accounts SET shop_cheese = ?, shop_fraise = ?, shop_items = ? WHERE name = ?',
+                     (cheese, fraise, json.dumps(items), name))
 
 
 def normalize_name(name):

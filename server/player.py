@@ -99,6 +99,8 @@ class Player(ShopPlayer, AccountPlayer):
                 if handler:
                     try:
                         getattr(self, handler)(PacketReader(data[2:]))
+                        if code in shop.FROM_CLIENT:
+                            self.save_shop()
                     except Exception as e:
                         print(f'   {handler} failed: {e!r}', flush=True)
                 await self.writer.drain()
@@ -151,9 +153,9 @@ class Player(ShopPlayer, AccountPlayer):
         base = '*' + requested_name.lstrip('*') if requested_name.strip('*') else GUEST_NAME
         self.finish_login(next(n for n in [base] + [f'{base}_{i}' for i in range(2, 999)] if n not in taken), False, room)
 
-    def save_balance(self):
+    def save_shop(self):
         if not self.name.startswith('*'):
-            account.save_balance(self.name, self.cheese_coins, self.strawberries)
+            account.save_shop(self.name, self.cheese_coins, self.strawberries, self.shop_items())
 
     def online_names(self):
         return {p.name for r in rooms.values() for p in r.players}
@@ -162,7 +164,8 @@ class Player(ShopPlayer, AccountPlayer):
         print(f'   logged in: {name}' + ('' if registered else ' (guest)'), flush=True)
         self.name = name
         if registered:
-            self.cheese_coins, self.strawberries = account.balance(name)
+            self.cheese_coins, self.strawberries, items = account.load_shop(name)
+            self.load_shop_items(items)
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.join_room(room)
@@ -196,7 +199,7 @@ class Player(ShopPlayer, AccountPlayer):
             place = room.finished_count
             if self.has_cheese:
                 self.cheese_coins += CHEESE_PER_HOLE
-                self.save_balance()
+                self.save_shop()
                 self.send(Packet(CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
                 if not self.name.startswith('*'):
                     account.add_stats(self.name, CHEESE_PER_HOLE, int(place == 1))
@@ -238,13 +241,13 @@ class Player(ShopPlayer, AccountPlayer):
         row = account.profile(name)
         if not row:
             return
-        name, created, cheese, firsts = row
+        name, created, cheese, firsts, look = row
         online = next((p for r in rooms.values() for p in r.players if p.name == name), None)
         p = Packet(PROFILE).utf(name).int(0).int(created).byte(0).byte(0).utf('').utf('')
         for stat in (0, 0, firsts, cheese, 0, 0, 0, 0, 0, 0):  # client: ProfileWindow.showPlayerProfile statValuePairs
             p.int(stat)
         p.short(0).short(0)
-        p.utf(online.look_string() if online else '1;0').short(1)
+        p.utf(online.look_string() if online else look or '1;0').short(1)
         p.short(0)
         p.byte(0).byte(0).byte(0)
         self.send(p.bool(False).int(0).short(0))
