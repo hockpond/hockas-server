@@ -1,0 +1,117 @@
+"""In-round packets: movement, death, cheese, hole, shaman objects, chat, emotes, room changes."""
+from __future__ import annotations
+
+import time
+from typing import TYPE_CHECKING
+
+from dispatch import handles
+from handlers.progression import CHEESE_PER_HOLE, reward_cheese
+from opcodes import Incoming, Outgoing
+from protocol import Packet, PacketReader, legacy_packet
+
+if TYPE_CHECKING:
+    from player import Player
+    from room import Room
+
+HOLE_POINTS = {1: 16, 2: 14, 3: 12}
+OTHER_PLACE_POINTS = 10
+MAX_CHAT_LENGTH = 255
+MAX_ROOM_NAME = 30
+FLAG_EMOTE = 10
+
+
+def kill(player: Player, room: Room, death_type: int) -> None:
+    if not player.is_playing:
+        return
+    player.is_dead = True
+    room.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_DIED, player.id, room.alive_count(), player.score, death_type))
+    room.end_round_if_everyone_done()
+
+
+@handles(Incoming.MOVEMENT)
+def on_movement(player: Player, packet: PacketReader) -> None:
+    room = player.room_in_round(packet.varint())
+    if room:
+        # same fields the client sent (direction, position, speed...), prefixed with who moved
+        room.broadcast(Packet(Outgoing.PLAYER_MOVEMENT).varint(player.id).raw(packet.rest()), except_player=player)
+
+
+@handles(Incoming.DIED)
+def on_died(player: Player, packet: PacketReader) -> None:
+    room = player.room_in_round(packet.int())
+    if room and player.is_playing:
+        kill(player, room, packet.byte())
+
+
+@handles(Incoming.GOT_CHEESE)
+def on_got_cheese(player: Player, packet: PacketReader) -> None:
+    room = player.room_in_round(packet.int())
+    if room and not player.has_cheese:
+        player.has_cheese = True
+        room.broadcast(Packet(Outgoing.PLAYER_GOT_CHEESE).int(player.id).byte(1))
+
+
+@handles(Incoming.ENTERED_HOLE)
+def on_entered_hole(player: Player, packet: PacketReader) -> None:
+    hole_type = packet.byte()
+    room = player.room_in_round(packet.int())
+    if not (room and (player.has_cheese or player.is_shaman) and player.is_playing):
+        return
+    player.has_finished = True
+    room.finished_count += 1
+    place = room.finished_count
+    if player.has_cheese:
+        player.inventory.cheese += CHEESE_PER_HOLE
+        player.save_inventory()
+        player.send(Packet(Outgoing.CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
+        if not player.is_guest:
+            reward_cheese(player, first=place == 1)
+    player.score += HOLE_POINTS.get(place, OTHER_PLACE_POINTS)
+    centiseconds = int((time.monotonic() - room.round_started_at) * 100)
+    room.broadcast(Packet(Outgoing.PLAYER_FINISHED).byte(hole_type).int(player.id).short(player.score).byte(place)
+                   .short(min(centiseconds, 65535)))
+    room.end_round_if_everyone_done()
+
+
+@handles(Incoming.SHAMAN_SUMMON)
+def on_shaman_summon(player: Player, packet: PacketReader) -> None:
+    summon = packet.block()
+    if not player.room or summon.byte() != player.room.round_code:
+        return
+    object_id, object_type, x, y = summon.varint(), summon.varint(), summon.varint(), summon.varint()
+    angle, speed_x, speed_y, is_ghost = summon.varint(), summon.varint(), summon.varint(), summon.bool()
+    player.room.broadcast(Packet(Outgoing.SHAMAN_SUMMON).int(object_id).varint(object_type).varint(x).varint(y)
+                          .varint(angle * 100).varint(speed_x * 100).varint(speed_y * 100)
+                          .bool(False).byte(int(is_ghost)).byte(0), except_player=player)
+
+
+@handles(Incoming.CHAT)
+def on_chat(player: Player, packet: PacketReader) -> None:
+    message = packet.utf().strip()[:MAX_CHAT_LENGTH]
+    if message and player.room:
+        player.room.broadcast(Packet(Outgoing.CHAT_MESSAGE).utf(player.name).utf(message).bool(False))
+
+
+@handles(Incoming.JOIN_ROOM)
+def on_join_room(player: Player, packet: PacketReader) -> None:
+    packet.utf()  # community
+    name = packet.utf().strip()[:MAX_ROOM_NAME]
+    if name:
+        player.join_room(name)
+
+
+@handles(Incoming.EMOTE)
+def on_emote(player: Player, packet: PacketReader) -> None:
+    emote, _, argument = packet.byte(), packet.int(), packet.utf()
+    if player.room:
+        reply = Packet(Outgoing.PLAYER_EMOTE).int(player.id).byte(emote)
+        if emote == FLAG_EMOTE:
+            reply.utf(argument)
+        player.room.broadcast(reply.bool(False), except_player=player)
+
+
+@handles(Incoming.CROUCH)
+def on_crouch(player: Player, packet: PacketReader) -> None:
+    if player.room:
+        player.room.broadcast(Packet(Outgoing.PLAYER_CROUCH).int(player.id).byte(packet.byte()).byte(0),
+                              except_player=player)
