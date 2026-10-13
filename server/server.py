@@ -43,8 +43,8 @@ def test():
         assert account.create('Other', 'A@B.CD', 'x') == account.EMAIL_TAKEN
         assert account.check('mouse', 'hash') == account.check('a@b.cd', 'hash') == 'Mouse'
         assert account.check('Mouse', 'wrong') is None
-        account.add_stats('Mouse', 3, 1)
-        name, created, cheese, firsts, look = account.profile('mouse')
+        assert account.add_stats('Mouse', 3, 1, 40) == (3, 1, 40)
+        name, created, cheese, firsts, xp, title, look = account.profile('mouse')
         assert (name, cheese, firsts) == ('Mouse', 3, 1) and created > 1_700_000_000
         assert account.load_shop('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE, {}) and look is None
         p.owned_shaman_items, p.equipped_shaman_items = {501: [1, 2]}, {501}
@@ -52,9 +52,14 @@ def test():
         q = Player(None, None)
         cheese, fraise, items = account.load_shop('Mouse')
         q.load_shop_items(items)
-        assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[4]
+        assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[6]
     finally:
         os.remove(account.DB_FILE)
+
+    import progress
+    assert [progress.xp_to_next(n) for n in (1, 2, 29, 30, 59, 60)] == [32, 36, 900, 1200, 14250, 15150]
+    assert progress.level_progress(0) == (1, 0, 32) and progress.level_progress(32 + 36 + 5) == (3, 5, 42)
+    assert progress.unlocked_titles(0, 0) == [0] and progress.unlocked_titles(20, 1) == [0, 5, 6, 9]
     assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \
         [True, True, False, False, False, False, False]
     image = PacketReader(bytes(account.captcha_packet('ABCD').data[2:]))

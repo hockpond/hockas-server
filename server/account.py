@@ -7,7 +7,7 @@ DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db'
 NAME_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 PBKDF2_ROUNDS = 200_000
 COLUMN_DEFAULTS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
-                   'shop_items': "'{}'"}
+                   'shop_items': "'{}'", 'xp': 0, 'title': 0}
 
 FROM_CLIENT = {
     (26, 20): 'on_request_captcha',
@@ -68,13 +68,21 @@ def check(login, client_hash):
 
 def profile(name):
     with db() as conn:
-        row = conn.execute('SELECT name, created, cheese, firsts, shop_items FROM accounts WHERE name = ?', (name,)).fetchone()
-    return row and (*row[:4], json.loads(row[4]).get('look'))
+        row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_items FROM accounts WHERE name = ?',
+                           (name,)).fetchone()
+    return row and (*row[:6], json.loads(row[6]).get('look'))
 
 
-def add_stats(name, cheese, firsts):
+def add_stats(name, cheese, firsts, xp):
     with db() as conn:
-        conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ? WHERE name = ?', (cheese, firsts, name))
+        conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ?, xp = xp + ? WHERE name = ?',
+                     (cheese, firsts, xp, name))
+        return conn.execute('SELECT cheese, firsts, xp FROM accounts WHERE name = ?', (name,)).fetchone()
+
+
+def set_title(name, title):
+    with db() as conn:
+        conn.execute('UPDATE accounts SET title = ? WHERE name = ?', (title, name))
 
 
 def load_shop(name):
