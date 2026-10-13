@@ -46,6 +46,9 @@ def test():
         account.add_stats('Mouse', 3, 1)
         name, created, cheese, firsts = account.profile('mouse')
         assert (name, cheese, firsts) == ('Mouse', 3, 1) and created > 1_700_000_000
+        assert account.balance('Mouse') == (shop.STARTING_CHEESE, shop.STARTING_FRAISE)
+        account.save_balance('mouse', 12, 3)
+        assert account.balance('Mouse') == (12, 3)
     finally:
         os.remove(account.DB_FILE)
     assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \

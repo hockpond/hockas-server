@@ -1,11 +1,12 @@
 import hashlib, hmac, os, random, re, sqlite3, struct, time, zlib
 
 from protocol import Packet
+from shop import STARTING_CHEESE, STARTING_FRAISE
 
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 NAME_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 PBKDF2_ROUNDS = 200_000
-STATS = {'cheese', 'firsts'}
+COLUMN_DEFAULTS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE}
 
 FROM_CLIENT = {
     (26, 20): 'on_request_captcha',
@@ -36,8 +37,8 @@ def db():
     if 'created' not in columns:
         conn.execute('ALTER TABLE accounts ADD COLUMN created INTEGER')
         conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
-    for stat in STATS - columns:
-        conn.execute(f'ALTER TABLE accounts ADD COLUMN {stat} INTEGER NOT NULL DEFAULT 0')
+    for column in COLUMN_DEFAULTS.keys() - columns:
+        conn.execute(f'ALTER TABLE accounts ADD COLUMN {column} INTEGER NOT NULL DEFAULT {COLUMN_DEFAULTS[column]}')
     return conn
 
 
@@ -72,6 +73,16 @@ def profile(name):
 def add_stats(name, cheese, firsts):
     with db() as conn:
         conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ? WHERE name = ?', (cheese, firsts, name))
+
+
+def balance(name):
+    with db() as conn:
+        return conn.execute('SELECT shop_cheese, shop_fraise FROM accounts WHERE name = ?', (name,)).fetchone()
+
+
+def save_balance(name, cheese, fraise):
+    with db() as conn:
+        conn.execute('UPDATE accounts SET shop_cheese = ?, shop_fraise = ? WHERE name = ?', (cheese, fraise, name))
 
 
 def normalize_name(name):

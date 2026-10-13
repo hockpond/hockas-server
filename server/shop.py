@@ -4,7 +4,7 @@ import json, os
 from protocol import Packet
 
 CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shop_catalog.json')
-STARTING_CHEESE, STARTING_FRAISE = 5000, 500  # ponytail: no accounts yet, every guest starts rich and loses it on disconnect
+STARTING_CHEESE, STARTING_FRAISE = 5000, 500
 CLOTHING_SLOTS = 12   # client: ClothingSlots.ALL_CLOTHING_SLOTS
 FUR_CATEGORY = 22     # client: ClothingSlots.furCategoryId
 DEFAULT_FUR, DEFAULT_FUR_COLOR = 1, 0x78583A
@@ -116,6 +116,7 @@ class ShopPlayer:
             self.cheese_coins -= cheese_price
         else:
             return False
+        self.save_balance()
         self.send(Packet(SHOP_CURRENCY).int(self.cheese_coins).int(self.strawberries))
         return True
 
