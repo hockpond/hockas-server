@@ -6,8 +6,6 @@ from protocol import Packet
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_FILE = os.path.join(SERVER_DIR, 'shop_catalog.json')
 FUR_BADGES = {int(fur): badge for fur, badge in json.load(open(os.path.join(SERVER_DIR, 'fur_badges.json'))).items()}
-BANNER_DIR = os.path.join(SERVER_DIR, '..', 'assets', 'www.transformice.com', 'images', 'x_transformice', 'x_banniere')
-BANNERS = sorted(int(f[:-4]) for f in os.listdir(BANNER_DIR) if f[:-4].isdigit()) if os.path.isdir(BANNER_DIR) else []
 BANNER_PRICE = (500, 50)
 STARTING_CHEESE, STARTING_FRAISE = 5000, 500
 CLOTHING_SLOTS = 12   # client: ClothingSlots.ALL_CLOTHING_SLOTS
@@ -56,13 +54,13 @@ def load_catalog():
     """{clothing item id: (category, index, colour slots, cheese price, fraise price)}, same for shaman skins."""
     if not os.path.isfile(CATALOG_FILE):
         print(f'no {CATALOG_FILE}: shop is empty (run tools/build_shop_catalog.py)', flush=True)
-        return {}, {}
+        return {}, {}, []
     data = json.load(open(CATALOG_FILE))
     return ({clothing_id(c[0], c[1]): tuple(c) for c in data['clothing']},
-            {shaman_item_id(c[0], c[1]): tuple(c) for c in data['shaman']})
+            {shaman_item_id(c[0], c[1]): tuple(c) for c in data['shaman']}, data.get('banners', []))
 
 
-CLOTHING_CATALOG, SHAMAN_CATALOG = load_catalog()
+CLOTHING_CATALOG, SHAMAN_CATALOG, BANNERS = load_catalog()
 
 
 class ShopPlayer:
