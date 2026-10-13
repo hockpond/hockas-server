@@ -52,6 +52,8 @@ def test():
         q = Player(None, None)
         cheese, fraise, items = account.load_shop('Mouse')
         q.load_shop_items(items)
+        account.save_skills('Mouse', {3: 2})
+        assert account.load_skills('mouse') == {3: 2}
         assert (cheese, fraise, q.shop_items()) == (12, 3, p.shop_items()) and q.look_string() == account.profile('Mouse')[6]
     finally:
         os.remove(account.DB_FILE)
@@ -59,6 +61,10 @@ def test():
     import progress
     assert [progress.xp_to_next(n) for n in (1, 2, 29, 30, 59, 60)] == [32, 36, 900, 1200, 14250, 15150]
     assert progress.level_progress(0) == (1, 0, 32) and progress.level_progress(32 + 36 + 5) == (3, 5, 42)
+    assert not progress.can_upgrade_skill({}, 0, 1) and progress.can_upgrade_skill({}, 0, 2)
+    assert not progress.can_upgrade_skill({}, 2, 10) and progress.can_upgrade_skill({0: 5}, 2, 10)
+    assert not progress.can_upgrade_skill({}, 86, 19) and progress.can_upgrade_skill({}, 86, 20)
+    assert not progress.can_upgrade_skill({0: 5, 4: 1}, 4, 30) and not progress.can_upgrade_skill({}, 99, 30)
     assert progress.unlocked_titles(0, 0) == [0] and progress.unlocked_titles(20, 1) == [0, 5, 6, 9]
     assert [account.valid_name(n) for n in ('Ab1', 'A_b_c_d', 'Ab', '1ab', 'A__b', 'A_b_c_d_e', 'Abcdefghijklm')] == \
         [True, True, False, False, False, False, False]
