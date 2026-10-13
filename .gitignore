@@ -1,3 +1,6 @@
 build/
 original/
 game/readable/
+assets/*
+!assets/manifest.txt
+assets-src/
