@@ -3,7 +3,12 @@ import json, os
 
 from protocol import Packet
 
-CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shop_catalog.json')
+SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+CATALOG_FILE = os.path.join(SERVER_DIR, 'shop_catalog.json')
+FUR_BADGES = {int(fur): badge for fur, badge in json.load(open(os.path.join(SERVER_DIR, 'fur_badges.json'))).items()}
+BANNER_DIR = os.path.join(SERVER_DIR, '..', 'assets', 'www.transformice.com', 'images', 'x_transformice', 'x_banniere')
+BANNERS = sorted(int(f[:-4]) for f in os.listdir(BANNER_DIR) if f[:-4].isdigit()) if os.path.isdir(BANNER_DIR) else []
+BANNER_PRICE = (500, 50)
 STARTING_CHEESE, STARTING_FRAISE = 5000, 500
 CLOTHING_SLOTS = 12   # client: ClothingSlots.ALL_CLOTHING_SLOTS
 FUR_CATEGORY = 22     # client: ClothingSlots.furCategoryId
@@ -18,6 +23,8 @@ FROM_CLIENT = {
     (20, 23): 'on_buy_shaman_item',
     (20, 24): 'on_equip_shaman_item',
     (20, 26): 'on_set_shaman_item_colors',
+    (149, 33): 'on_buy_banner',
+    (149, 32): 'on_equip_banner',
 }
 SHOP_DATA = (8, 20)
 SHOP_ITEM_OWNED = (20, 2)
@@ -25,6 +32,7 @@ SHOP_CURRENCY = (20, 15)
 SHOP_LOOK = (20, 17)
 SHOP_EQUIPPED_SHAMAN_ITEMS = (20, 24)
 PRELOAD_FURS = (144, 34)
+BADGE_UNLOCKED = (8, 42)
 LAST_BUILT_IN_FUR = 217
 
 
@@ -66,17 +74,24 @@ class ShopPlayer:
         self.owned_clothing = {}      # item id -> custom colours ([] = customisable, default colours) or None
         self.owned_shaman_items = {}  # shaman item id -> colours or None
         self.equipped_shaman_items = set()
+        self.owned_banners, self.banner = [], 0
 
     def shop_items(self):
         return {'fur': self.fur, 'worn': self.worn, 'look': self.look_string(),
                 'clothing': list(self.owned_clothing.items()), 'shaman': list(self.owned_shaman_items.items()),
-                'equipped_shaman': sorted(self.equipped_shaman_items)}
+                'equipped_shaman': sorted(self.equipped_shaman_items), 'badges': self.badges(),
+                'banners': self.owned_banners, 'banner': self.banner}
+
+    def badges(self):
+        furs = (split_clothing_id(item_id) for item_id in self.owned_clothing)
+        return sorted(FUR_BADGES[index] for category, index in furs if category == FUR_CATEGORY and index in FUR_BADGES)
 
     def load_shop_items(self, items):
         self.fur, self.worn = items.get('fur', DEFAULT_FUR), items.get('worn', self.worn)
         self.owned_clothing = {item_id: colors for item_id, colors in items.get('clothing', [])}
         self.owned_shaman_items = {item_id: colors for item_id, colors in items.get('shaman', [])}
         self.equipped_shaman_items = set(items.get('equipped_shaman', []))
+        self.owned_banners, self.banner = items.get('banners', []), items.get('banner', 0)
 
     def send_fur_preload(self):
         furs = [index for category, index, *_ in CLOTHING_CATALOG.values() if category == FUR_CATEGORY and index > LAST_BUILT_IN_FUR]
@@ -115,8 +130,13 @@ class ShopPlayer:
         for item_id, (_, _, color_slots, cheese, fraise) in SHAMAN_CATALOG.items():
             p.int(item_id).byte(color_slots).bool(False).byte(0).int(cheese).short(fraise)
         p.varint(0).varint(0)  # emoji catalog, owned emojis
-        p.varint(0).varint(0)  # banner catalog, owned banners
-        p.varint(0)            # equipped banner
+        p.varint(len(BANNERS))
+        for banner in BANNERS:
+            p.varint(banner).varint(BANNER_PRICE[0]).varint(BANNER_PRICE[1]).bool(False)
+        p.varint(len(self.owned_banners))
+        for banner in self.owned_banners:
+            p.varint(banner)
+        p.varint(self.banner)
         self.send(p)
 
     def send_look(self):
@@ -151,6 +171,10 @@ class ShopPlayer:
             self.send_shop()
             self.owned_clothing[item_id] = None
             self.send(Packet(SHOP_ITEM_OWNED).int(item_id).byte(0))
+            badge = FUR_BADGES.get(item[1]) if item[0] == FUR_CATEGORY else None
+            if badge:
+                badge_packet = Packet(BADGE_UNLOCKED).int(self.id).short(badge)
+                self.room.broadcast(badge_packet) if self.room else self.send(badge_packet)
             self.send_equipped_shaman_items()  # side effect wanted: ShopWindow.refreshItemGrid, "Buy" -> "Wear"
 
     def on_equip_clothing(self, packet):
@@ -193,6 +217,18 @@ class ShopPlayer:
         else:  # one skin per shaman object
             self.equipped_shaman_items = {i for i in self.equipped_shaman_items if SHAMAN_CATALOG[i][0] != base} | {item_id}
         self.send_equipped_shaman_items()
+
+    def on_buy_banner(self, packet):
+        banner, use_strawberries = packet.varint(), packet.varint() == 1
+        if banner in BANNERS and banner not in self.owned_banners and self.pay(use_strawberries, *BANNER_PRICE):
+            self.owned_banners.append(banner)
+            self.send_shop()
+
+    def on_equip_banner(self, packet):
+        banner = packet.varint()
+        if banner in self.owned_banners:
+            self.banner = 0 if self.banner == banner else banner
+            self.send_shop()
 
     def send_equipped_shaman_items(self):
         p = Packet(SHOP_EQUIPPED_SHAMAN_ITEMS).short(len(self.equipped_shaman_items))

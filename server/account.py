@@ -70,7 +70,7 @@ def profile(name):
     with db() as conn:
         row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_items FROM accounts WHERE name = ?',
                            (name,)).fetchone()
-    return row and (*row[:6], json.loads(row[6]).get('look'))
+    return row and (*row[:6], json.loads(row[6]))
 
 
 def add_stats(name, cheese, firsts, xp):

@@ -296,7 +296,7 @@ class Player(ShopPlayer, AccountPlayer):
         row = account.profile(name)
         if not row:
             return
-        name, created, cheese, firsts, xp, title, look = row
+        name, created, cheese, firsts, xp, title, items = row
         titles = progress.unlocked_titles(cheese, firsts)
         online = next((p for r in rooms.values() for p in r.players if p.name == name), None)
         p = Packet(PROFILE).utf(name).int(0).int(created).byte(0).byte(0).utf('').utf('')
@@ -305,10 +305,14 @@ class Player(ShopPlayer, AccountPlayer):
         p.short(title).short(len(titles))
         for t in titles:
             p.short(t).byte(1)
-        p.utf(online.look_string() if online else look or '1;0').short(progress.level_progress(xp)[0])
-        p.short(0)
+        p.utf(online.look_string() if online else items.get('look', '1;0')).short(progress.level_progress(xp)[0])
+        badges = online.badges() if online else items.get('badges', [])
+        banner = online.banner if online else items.get('banner', 0)
+        p.short(len(badges) * 2)
+        for badge in badges:
+            p.short(badge).short(1)
         p.byte(0).byte(0).byte(0)
-        self.send(p.bool(False).int(0).short(0))
+        self.send(p.bool(banner != 0).int(0).short(banner))
 
     def on_join_room_request(self, packet):
         packet.utf()  # community
