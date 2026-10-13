@@ -24,6 +24,8 @@ SHOP_ITEM_OWNED = (20, 2)
 SHOP_CURRENCY = (20, 15)
 SHOP_LOOK = (20, 17)
 SHOP_EQUIPPED_SHAMAN_ITEMS = (20, 24)
+PRELOAD_FURS = (144, 34)
+LAST_BUILT_IN_FUR = 217
 
 
 def clothing_id(category, index):
@@ -75,6 +77,13 @@ class ShopPlayer:
         self.owned_clothing = {item_id: colors for item_id, colors in items.get('clothing', [])}
         self.owned_shaman_items = {item_id: colors for item_id, colors in items.get('shaman', [])}
         self.equipped_shaman_items = set(items.get('equipped_shaman', []))
+
+    def send_fur_preload(self):
+        furs = [index for category, index, *_ in CLOTHING_CATALOG.values() if category == FUR_CATEGORY and index > LAST_BUILT_IN_FUR]
+        p = Packet(PRELOAD_FURS).varint(len(furs))
+        for fur in furs:
+            p.varint(fur)
+        self.send(p)
 
     def look_string(self):
         """`fur;item0,item1,...` with `_hex+hex` colours after an item (client: MouseLook.setFromLookString)."""
