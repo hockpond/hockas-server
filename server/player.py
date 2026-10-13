@@ -180,6 +180,7 @@ class Player(ShopPlayer, AccountPlayer):
         self.send(Packet(LOGIN_OK).int(self.id).utf(self.name).int(0).byte(0).int(self.id).bool(registered)
                   .byte(0).bool(False).short(0).short(0))
         self.send(Packet(UNLOCKED_EMOJIS).varint(0))
+        self.send_fur_preload()
         if registered:
             self.send_level(self.xp, 0)
             self.send_skills(False)
