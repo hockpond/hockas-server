@@ -126,9 +126,12 @@ class ShopPlayer:
         item_id, use_strawberries = packet.int(), packet.byte() == 1
         item = CLOTHING_CATALOG.get(item_id)
         if item and item_id not in self.owned_clothing and self.pay(use_strawberries, item[3], item[4]):
+            # refresh first (it re-shows the item grid but rebuilds the preview mouse), then mark owned:
+            # ShopWindow.markItemOwned plays the "holding up the item" animation only for a not-yet-owned item
+            self.send_shop()
             self.owned_clothing[item_id] = None
             self.send(Packet(SHOP_ITEM_OWNED).int(item_id).byte(0))
-            self.send_shop()  # the client only shows the item grid again after a fresh InShopData (ShopWindow.loadShopData)
+            self.send_equipped_shaman_items()  # side effect wanted: ShopWindow.refreshItemGrid, "Buy" -> "Wear"
 
     def on_equip_clothing(self, packet):
         item_id = packet.int()
@@ -169,6 +172,9 @@ class ShopPlayer:
             self.equipped_shaman_items.discard(item_id)
         else:  # one skin per shaman object
             self.equipped_shaman_items = {i for i in self.equipped_shaman_items if SHAMAN_CATALOG[i][0] != base} | {item_id}
+        self.send_equipped_shaman_items()
+
+    def send_equipped_shaman_items(self):
         p = Packet(SHOP_EQUIPPED_SHAMAN_ITEMS).short(len(self.equipped_shaman_items))
         for i in self.equipped_shaman_items:
             p.short(i)
