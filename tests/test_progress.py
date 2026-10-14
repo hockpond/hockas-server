@@ -2,6 +2,7 @@ import unittest
 
 import support  # noqa: F401
 import progress
+from roles import Role
 
 
 class ExperienceTest(unittest.TestCase):
@@ -48,6 +49,10 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(progress.unlocked_titles(4, 0), [0])
         self.assertEqual(progress.unlocked_titles(5, 0), [0, 5])
         self.assertEqual(progress.unlocked_titles(20, 1), [0, 5, 6, 9])
+
+    def test_admins_get_the_admin_titles(self):
+        self.assertEqual(progress.unlocked_titles(0, 0, [Role.ADMIN]), [0] + progress.ADMIN_TITLES)
+        self.assertEqual(progress.unlocked_titles(0, 0, [Role.MODERATOR]), [0])
 
     def test_thresholds_are_increasing(self):
         for table in (progress.CHEESE_TITLES, progress.FIRST_TITLES):
