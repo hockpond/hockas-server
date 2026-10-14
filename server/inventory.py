@@ -6,7 +6,8 @@ from typing import Dict, List, Optional, Set
 
 from catalog import FUR_CATEGORY, CatalogItem, clothing_id, split_clothing_id
 
-STARTING_CHEESE, STARTING_FRAISE = 5000, 500
+STARTING_CHEESE, STARTING_FRAISE = 0, 0          # new accounts
+GUEST_CHEESE, GUEST_FRAISE = 100, 100            # guests, for the session only
 CLOTHING_SLOTS = 12
 DEFAULT_FUR = 1
 DEFAULT_FUR_COLOR = 0x78583A
@@ -42,9 +43,10 @@ class Inventory:
         return sorted(fur_badges[index] for category, index in furs if category == FUR_CATEGORY and index in fur_badges)
 
     def pay(self, use_strawberries: bool, cheese_price: int, fraise_price: int) -> bool:
-        if use_strawberries and self.strawberries >= fraise_price:
+        """A price of 0 means the item isn't sold for that currency (the client hides that button)."""
+        if use_strawberries and 0 < fraise_price <= self.strawberries:
             self.strawberries -= fraise_price
-        elif not use_strawberries and self.cheese >= cheese_price:
+        elif not use_strawberries and 0 < cheese_price <= self.cheese:
             self.cheese -= cheese_price
         else:
             return False
