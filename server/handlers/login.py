@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import captcha
 from dispatch import handles
 from handlers.progression import send_level, send_skills
-from handlers.shop import send_fur_preload
+from handlers.shop import send_fur_preload, send_promotions
 from inventory import Inventory
 from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
@@ -68,6 +68,8 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
     if registered:
         send_skills(player, False)
         send_level(player)
+    player.send(Packet(Outgoing.SERVER_TIME).int(int(time.time())))
+    send_promotions(player)
     player.join_room(room)
     social.on_login(player)
 
