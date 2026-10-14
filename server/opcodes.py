@@ -8,6 +8,7 @@ class Incoming:
 
     MOVEMENT = (149, 26)
     DIED = (4, 5)
+    PING_ECHO = (28, 6)
     DEFILANTE_BONUS = (5, 25)
     GOT_CHEESE = (5, 19)
     ENTERED_HOLE = (5, 18)
@@ -54,6 +55,7 @@ class Outgoing:
     LEGACY = (1, 1)
 
     HANDSHAKE_OK = (26, 3)
+    PING = (28, 6)
     LANGUAGE_OK = (176, 5)
     LOGIN_OK = (26, 2)
     LOGIN_RESULT = (26, 12)

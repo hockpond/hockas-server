@@ -267,6 +267,19 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.accounts.get('Modo').roles, [Role.MODERATOR])
         self.assertIsNone(self.world.shutdown_task)
 
+    async def test_ping_measures_the_round_trip(self):
+        mouse = await self.connect('Mouse', room='pinged')
+        await self.command(mouse, 'ping')
+        request = await mouse.wait_for(Outgoing.PING)
+        sequence = request.byte()
+        self.assertTrue(request.bool())
+        await mouse.send(Incoming.PING_ECHO, bytes([(sequence + 1) % 128]))
+        await mouse.send(Incoming.PING_ECHO, bytes([sequence]))
+        await mouse.settle()
+        replies = [m for m in self.messages(mouse) if m.startswith('<BL>Ping : <V>')]
+        self.assertEqual(len(replies), 1)
+        self.assertTrue(replies[0].endswith('</V> ms'))
+
     async def test_set_round_time_and_respawn(self):
         admin = await self.connect('Admin', room='timed', roles=[Role.ADMIN])
         await self.connect('Other', room='timed')

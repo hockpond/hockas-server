@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Dict, List, Tuple
 
@@ -172,6 +173,21 @@ def profile(player: Player, argument: str) -> None:
 def title(player: Player, argument: str) -> None:
     if argument.isdigit() and not player.is_guest:
         choose_title(player, int(argument))
+
+
+@command('ping')
+def ping(player: Player, argument: str) -> None:
+    player.ping_sequence = (player.ping_sequence + 1) % 128
+    player.ping_sent_at = time.monotonic()
+    player.send(Packet(Outgoing.PING).byte(player.ping_sequence).bool(True))
+
+
+@handles(Incoming.PING_ECHO)
+def on_ping_echo(player: Player, packet: PacketReader) -> None:
+    if player.ping_sent_at is not None and packet.byte() == player.ping_sequence:
+        milliseconds = round((time.monotonic() - player.ping_sent_at) * 1000)
+        player.ping_sent_at = None
+        send_message(player, f'<BL>Ping : <V>{milliseconds}</V> ms')
 
 
 @command('time', 'temps')
