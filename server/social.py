@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 COMMUNITIES = {'en': 1, 'fr': 2, 'ru': 3, 'br': 4, 'es': 5, 'cn': 6, 'tr': 7, 'vk': 8, 'pl': 9, 'hu': 10, 'nl': 11,
                'ro': 12, 'id': 13, 'de': 14, 'ar': 16, 'ph': 17, 'lt': 18, 'jp': 19, 'ch': 20, 'fi': 21, 'cz': 22,
-               'hr': 23, 'sk': 24, 'bg': 25, 'lv': 26, 'he': 27, 'it': 28, 'et': 29, 'az': 30, 'pt': 31}
+               'hr': 23, 'sk': 24, 'bg': 25, 'lv': 26, 'he': 27, 'it': 28, 'ee': 29, 'az': 30, 'pt': 31}
 OFFLINE, TRANSFORMICE = 1, 4
 GENDERS = (0, 1, 2)
 SILENCE_OFF, SILENCE_FRIENDS, SILENCE_EVERYONE = 1, 2, 3
@@ -63,7 +63,7 @@ def result(player: Player, code: int, sequence: int, outcome: int = Tribulle.SUC
 
 
 def community_code(player: Player) -> str:
-    return player.language if player.language in COMMUNITIES else 'en'
+    return player.community if player.community in COMMUNITIES else 'en'
 
 
 def community(player: Player) -> int:
@@ -73,8 +73,7 @@ def community(player: Player) -> int:
 def location(player: Player) -> str:
     if not player.room:
         return ''
-    name = player.room.name
-    return name if name.startswith('*') else f'{community_code(player)}-{name}'
+    return player.room.name
 
 
 def is_registered(player: Player) -> bool:

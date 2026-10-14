@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+import communities
 from dispatch import handles
 from handlers.progression import CHEESE_PER_HOLE, reward_cheese
 from messages import PINK, send_translated
@@ -114,10 +115,11 @@ def on_chat(player: Player, packet: PacketReader) -> None:
 
 @handles(Incoming.JOIN_ROOM)
 def on_join_room(player: Player, packet: PacketReader) -> None:
-    packet.utf()  # community
+    language = communities.find(packet.utf())
     name, password = packet.utf().strip()[:MAX_ROOM_NAME], packet.utf()
     if not name:
         return
+    name = communities.room_key(name, language.community if language else player.community)
     room = player.world.rooms.get(name)
     if room and room.is_banned(player.name):
         return

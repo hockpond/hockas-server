@@ -75,7 +75,7 @@ class RacingTest(unittest.IsolatedAsyncioTestCase):
     async def test_racing_room_plays_racing_maps_without_shaman(self):
         first = await self.join('First')
         second = await self.join('Second')
-        room = self.world.rooms['racing1']
+        room = self.world.rooms['en-racing1']
         self.assertEqual(room.mode, 'racing')
         room.skip_to_map(room.pick_map())
         await first.settle()
@@ -91,7 +91,7 @@ class RacingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_points_hurry_and_game_end(self):
         clients = [await self.join(name) for name in ('Aa', 'Bb', 'Cc', 'Dd')]
-        room = self.world.rooms['racing1']
+        room = self.world.rooms['en-racing1']
         room.skip_to_map(1001)
         await clients[0].settle()
         for client in clients:
@@ -115,7 +115,7 @@ class RacingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_np_loads_an_extracted_map_anywhere(self):
         client = await self.join('Mouse', room='2')
-        room = self.world.rooms['2']
+        room = self.world.rooms['en-2']
         self.assertEqual(room.mode, 'normal')
         room.skip_to_map(2001)
         await client.settle()

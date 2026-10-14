@@ -94,10 +94,10 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(creator, 'pw cheese')
         other = await self.connect('Other')
         await other.send(Incoming.JOIN_ROOM, join_body('secret'))
-        self.assertEqual((await other.wait_for(Outgoing.ROOM_PASSWORD)).utf(), 'secret')
+        self.assertEqual((await other.wait_for(Outgoing.ROOM_PASSWORD)).utf(), 'en-secret')
         await other.send(Incoming.JOIN_ROOM, join_body('secret', 'cheese'))
         await other.wait_for(Outgoing.JOINED_ROOM)
-        self.assertEqual(self.room_of('Other').name, 'secret')
+        self.assertEqual(self.room_of('Other').name, 'en-secret')
 
     async def test_no_password_on_official_rooms(self):
         player = await self.connect('Mouse', room='vanilla1')
@@ -120,9 +120,9 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         voters = [await self.connect(f'Voter{i}', room='room') for i in range(8)]
         for voter in voters[:7]:
             await self.command(voter, 'ban target')
-        self.assertEqual(self.room_of('Target').name, 'room')
+        self.assertEqual(self.room_of('Target').name, 'en-room')
         await self.command(voters[7], 'ban target')
-        self.assertNotEqual(self.room_of('Target').name, 'room')
+        self.assertNotEqual(self.room_of('Target').name, 'en-room')
 
     async def test_ch_sy_and_neige_need_a_moderator(self):
         crew = await self.connect('Crew', room='room', roles=[Role.MAPCREW])
@@ -350,7 +350,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
         await self.command(player, 'racing')
-        self.assertEqual(self.room_of('Mouse').name, 'racing1')
+        self.assertEqual(self.room_of('Mouse').name, 'en-racing1')
 
     def legacy(self, client: Client):
         return [PacketReader(p[2:]).utf() for p in client.received if (p[0], p[1]) == Outgoing.LEGACY]
@@ -433,7 +433,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(modo, 'chercher target')
         self.assertIn('there', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(modo, 'join target')
-        self.assertEqual(self.room_of('Modo').name, 'there')
+        self.assertEqual(self.room_of('Modo').name, 'en-there')
         await self.command(modo, 'lsroom')
         self.assertIn('Target', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(modo, 'kick target')
