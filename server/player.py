@@ -11,6 +11,7 @@ from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
 from opcodes import Incoming
 from protocol import Packet, PacketReader, frame, read_frame
 from roles import Role
+import social
 
 if TYPE_CHECKING:
     from room import Room
@@ -32,6 +33,9 @@ class Player:
         self.score = 0
         self.title = 0
         self.gender = 0
+        self.tribulle_online = False
+        self.silence = 0
+        self.silence_reason = ''
         self.language = 'en'
         self.roles: List[int] = []
         self.playtime = 0
@@ -75,6 +79,7 @@ class Player:
         if self.room:
             self.room.remove_player(self)
         self.world.room(name).add_player(self)
+        social.on_room_changed(self)
 
     def save_inventory(self) -> None:
         if not self.is_guest:
@@ -109,6 +114,7 @@ class Player:
             self.writer.close()
             if not self.is_guest:
                 self.world.accounts.add_playtime(self.name, self.session_seconds())
+            social.on_logout(self)
             if self.room:
                 self.room.remove_player(self)
 

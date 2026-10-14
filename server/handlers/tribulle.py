@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from dispatch import handles
 from opcodes import Incoming, Outgoing, Tribulle
 from protocol import Packet, PacketReader
+import social
 
 if TYPE_CHECKING:
     from player import Player
@@ -43,5 +44,5 @@ def on_tribulle(player: Player, packet: PacketReader) -> None:
     if code == Tribulle.CHANGE_GENDER:
         sequence = packet.int()
         change_gender(player, sequence, packet.int())
-    else:
+    elif not social.handle(player, code, packet):
         log.info('   unhandled tribulle code %d', code)
