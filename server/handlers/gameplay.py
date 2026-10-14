@@ -95,9 +95,16 @@ def on_chat(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.JOIN_ROOM)
 def on_join_room(player: Player, packet: PacketReader) -> None:
     packet.utf()  # community
-    name = packet.utf().strip()[:MAX_ROOM_NAME]
-    if name:
-        player.join_room(name)
+    name, password = packet.utf().strip()[:MAX_ROOM_NAME], packet.utf()
+    if not name:
+        return
+    room = player.world.rooms.get(name)
+    if room and room.is_banned(player.name):
+        return
+    if room and room.password and password != room.password and room.creator != player.name.lower():
+        player.send(Packet(Outgoing.ROOM_PASSWORD).utf(name))
+        return
+    player.join_room(name)
 
 
 @handles(Incoming.EMOTE)
