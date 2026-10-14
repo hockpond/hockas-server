@@ -134,7 +134,9 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.shop_outfits(fs), [(spring_id, look, 2)])
         await self.send(fs, Incoming.REMOVE_FASHION_OUTFIT, spring_id.to_bytes(4, 'big'))
         await self.send(fs, Incoming.REMOVE_FASHION_OUTFIT, later_id.to_bytes(4, 'big'))
-        self.assertEqual([row[0] for row in self.read_outfits_window(fs)], [spring_id])
+        self.assertEqual(self.read_outfits_window(fs), [])
+        await self.send(fs, Incoming.OPEN_SHOP)
+        self.assertEqual(self.shop_outfits(fs), [])
 
     async def test_buying_an_outfit(self):
         items = priced_clothing(3)
@@ -208,6 +210,17 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         await self.send(buyer, Incoming.OPEN_SHOP)
         states = [(p.bool(), p.bool(), p.int(), p.bool()) for p in self.packets(buyer, Outgoing.SHOP_PROMOTION)]
         self.assertEqual(sorted(state[3] for state in states), [False, True])
+
+        live_id = next(sale.id for sale in self.fashion.sales() if sale.status == LIVE)
+        buyer.received.clear()
+        await self.send(fs, Incoming.REMOVE_FASHION_SALE, live_id.to_bytes(4, 'big'))
+        ended = self.packets(buyer, Outgoing.SHOP_PROMOTION)[-1]
+        self.assertEqual((ended.bool(), ended.bool(), ended.int(), ended.bool()), (True, True, item_id, False))
+        self.assertNotIn(live_id, [sale.id for sale in self.fashion.sales()])
+        player.inventory.strawberries = 10000
+        player.inventory.clothing.pop(item_id, None)
+        await self.send(buyer, Incoming.BUY_CLOTHING, item_id.to_bytes(4, 'big') + b'')
+        self.assertEqual(player.inventory.strawberries, 10000 - item.fraise_price)
 
     def test_relative_dates(self):
         from fashion import parse_date
