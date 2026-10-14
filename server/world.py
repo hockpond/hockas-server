@@ -1,6 +1,7 @@
 """Server-wide state: rooms, player ids, the accounts and the shop catalog."""
 from __future__ import annotations
 
+import asyncio
 import itertools
 from typing import TYPE_CHECKING, Dict, Iterator, Optional, Set
 
@@ -17,6 +18,8 @@ class World:
         self.accounts, self.catalog = accounts, catalog
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
+        self.stopped = asyncio.Event()
+        self.shutdown_task: Optional[asyncio.Task] = None
 
     def next_player_id(self) -> int:
         return next(self._player_ids)
