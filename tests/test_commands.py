@@ -186,6 +186,77 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await other.settle()
         self.assertIn('<J>Vote to ban <V>Modo</V>: 1/8.', self.messages(other))
 
+    async def test_funcorp_needs_the_role_and_the_mode(self):
+        player = await self.connect('Mouse', room='fun')
+        await self.command(player, 'funcorp')
+        self.assertFalse(self.room_of('Mouse').funcorp.active)
+        fc = await self.connect('Fc', room='fun', roles=[Role.FUNCORP])
+        await self.command(fc, 'changesize mouse 2')
+        self.assertIn('<R>Turn on the FunCorp mode first with /funcorp.', self.messages(fc))
+        await self.command(fc, 'funcorp')
+        self.assertTrue(self.room_of('Fc').funcorp.active)
+        self.assertIn('<BL>' + translate('en', 'FunCorpActiveAvecMembres', 'Fc') + '</BL>', self.messages(player))
+
+    async def test_funcorp_effects(self):
+        fc = await self.connect('Fc', room='fun', roles=[Role.FUNCORP])
+        mouse = await self.connect('Mouse', room='fun')
+        await self.command(fc, 'funcorp')
+        room = self.room_of('Fc')
+        mouse_id = self.world.find_player('Mouse').id
+        fc_id = self.world.find_player('Fc').id
+
+        await self.command(fc, 'changesize mouse 2.5')
+        size = await mouse.wait_for(Outgoing.PLAYER_SIZE)
+        self.assertEqual((size.int(), size.short()), (mouse_id, 250))
+        self.assertIn('<J>Size of <V>Mouse</V> set to <BL>2.5</BL>.', self.messages(fc))
+
+        await self.command(fc, 'colornick * ff0000')
+        colors = {(c.int(), c.int()) for c in [await mouse.wait_for(Outgoing.NAME_COLOR) for _ in range(2)]}
+        self.assertEqual(colors, {(mouse_id, 0xFF0000), (fc_id, 0xFF0000)})
+
+        await self.command(fc, 'colormouse mouse 00ff00')
+        self.assertEqual(room.funcorp.get(self.world.find_player('Mouse')).fur_color, 0x00FF00)
+
+        await self.command(fc, 'changenick mouse Cheese')
+        self.assertEqual(self.world.find_player('Mouse').display_name, 'Cheese')
+        await mouse.send(Incoming.CHAT, utf('hi'))
+        self.assertEqual((await fc.wait_for(Outgoing.CHAT_MESSAGE)).utf(), 'Cheese')
+
+        await self.command(fc, 'linkmice fc mouse')
+        link = await mouse.wait_for(Outgoing.LINK_MICE)
+        while not link.bool():
+            link = await mouse.wait_for(Outgoing.LINK_MICE)
+        self.assertEqual({link.int(), link.int()}, {mouse_id, fc_id})
+
+        await self.command(fc, 'meep mouse')
+        self.assertTrue((await mouse.wait_for(Outgoing.MEEP)).bool())
+        await self.command(fc, 'transformation mouse')
+        self.assertTrue((await mouse.wait_for(Outgoing.TRANSFORMATIONS)).bool())
+
+        await self.command(fc, 'funcorp')
+        self.assertFalse(room.funcorp.active)
+        self.assertFalse(room.funcorp.effects)
+        self.assertEqual(self.world.find_player('Mouse').display_name, 'Mouse')
+        self.assertFalse((await mouse.wait_for(Outgoing.MEEP)).bool())
+
+    async def test_meep_and_transform_only_when_given(self):
+        fc = await self.connect('Fc', room='solo', roles=[Role.FUNCORP])
+        watcher = await self.connect('Watcher', room='solo')
+        await self.command(fc, 'funcorp')
+        fc_id = self.world.find_player('Fc').id
+        await fc.send(Incoming.MEEP, b'\x0a\x14')
+        await fc.send(Incoming.TRANSFORM, b'\x00\x05')
+        await watcher.settle()
+        self.assertFalse([p for p in watcher.received if (p[0], p[1]) in (Outgoing.MEEP_EXPLOSION, Outgoing.TRANSFORM)])
+        await self.command(fc, 'meep fc')
+        await self.command(fc, 'transformation fc')
+        await fc.send(Incoming.MEEP, b'\x0a\x14')
+        explosion = await watcher.wait_for(Outgoing.MEEP_EXPLOSION)
+        self.assertEqual((explosion.int(), explosion.short(), explosion.short(), explosion.int()), (fc_id, 10, 20, 5))
+        await fc.send(Incoming.TRANSFORM, b'\x00\x05')
+        transform = await watcher.wait_for(Outgoing.TRANSFORM)
+        self.assertEqual((transform.int(), transform.short()), (fc_id, 5))
+
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
         await self.command(player, 'racing')

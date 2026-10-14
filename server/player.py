@@ -56,6 +56,11 @@ class Player:
     def is_playing(self) -> bool:
         return not self.is_dead and not self.has_finished
 
+    @property
+    def display_name(self) -> str:
+        effects = self.room.funcorp.get(self) if self.room else None
+        return effects.nickname if effects and effects.nickname else self.name
+
     def reset_round_state(self) -> None:
         self.is_dead = self.has_finished = self.has_cheese = self.is_shaman = False
 
@@ -78,7 +83,8 @@ class Player:
 
     def player_info(self) -> bytes:
         """One entry of the player list (client: PlayerInfo); field order must match it exactly."""
-        return bytes(Packet().utf(self.name).int(self.id).bool(self.is_shaman)
+        effects = self.room.funcorp.get(self) if self.room else None
+        return bytes(Packet().utf(self.display_name).int(self.id).bool(self.is_shaman)
                      .byte(int(not self.is_playing)).short(self.score).byte(int(self.has_cheese))
                      .short(self.title)
                      .byte(1)                        # title stars
@@ -86,9 +92,10 @@ class Player:
                      .utf('')                        # avatar
                      .utf(self.inventory.look_string())
                      .bool(False)
-                     .int(DEFAULT_FUR_COLOR)
+                     .int(DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color)
                      .int(SHAMAN_COLOR)
-                     .int(0).int(0).raw(b'\x00'))
+                     .int(0).int(0 if not effects or effects.name_color is None else effects.name_color)
+                     .raw(b'\x00'))
 
     async def run(self) -> None:
         try:
