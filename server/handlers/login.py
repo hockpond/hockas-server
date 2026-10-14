@@ -14,7 +14,7 @@ from inventory import Inventory
 from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
 from protocol import Packet, PacketReader
-from store import EmailTaken, NameTaken
+from accounts import EmailTaken, NameTaken
 
 if TYPE_CHECKING:
     from player import Player
@@ -51,7 +51,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
     log.info('   logged in: %s%s', name, '' if registered else ' (guest)')
     player.name = name
     if registered:
-        account = player.world.store.get(name)
+        account = player.world.accounts.get(name)
         assert account is not None
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
@@ -96,7 +96,7 @@ def on_login(player: Player, packet: PacketReader) -> None:
     room = login.utf() or DEFAULT_ROOM
     if not client_hash:
         return finish_login(player, guest_name(requested_name, player.world.online_names()), False, room)
-    name = player.world.store.authenticate(requested_name.strip(), client_hash)
+    name = player.world.accounts.authenticate(requested_name.strip(), client_hash)
     if not name:
         log.info('   login failed: %s', requested_name)
         send_login_result(player, LoginResult.WRONG_LOGIN)
@@ -132,7 +132,7 @@ def on_create_account(player: Player, packet: PacketReader) -> None:
     if not client_hash:
         return send_login_result(player, LoginResult.WRONG_LOGIN)
     try:
-        player.world.store.create(name, email[:MAX_EMAIL], client_hash)
+        player.world.accounts.create(name, email[:MAX_EMAIL], client_hash)
     except NameTaken:
         return send_login_result(player, LoginResult.NAME_TAKEN, name)
     except EmailTaken:

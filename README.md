@@ -17,5 +17,5 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `dispatch.py` | `@handles(code)` routing table |
 | `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands` |
 | `world.py`, `room.py`, `player.py` | server state, round loop, connection |
-| `store.py` | SQLite account repository |
+| `accounts.py` | SQLite account repository |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |

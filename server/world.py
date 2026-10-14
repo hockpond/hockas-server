@@ -1,4 +1,4 @@
-"""Server-wide state: rooms, player ids, the account store and the shop catalog."""
+"""Server-wide state: rooms, player ids, the accounts and the shop catalog."""
 from __future__ import annotations
 
 import itertools
@@ -6,15 +6,15 @@ from typing import TYPE_CHECKING, Dict, Iterator, Optional, Set
 
 from catalog import Catalog
 from room import Room
-from store import AccountStore
+from accounts import Accounts
 
 if TYPE_CHECKING:
     from player import Player
 
 
 class World:
-    def __init__(self, store: AccountStore, catalog: Catalog):
-        self.store, self.catalog = store, catalog
+    def __init__(self, accounts: Accounts, catalog: Catalog):
+        self.accounts, self.catalog = accounts, catalog
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
 

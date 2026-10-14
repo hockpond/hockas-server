@@ -61,7 +61,7 @@ class Player:
 
     def save_inventory(self) -> None:
         if not self.is_guest:
-            self.world.store.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
+            self.world.accounts.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
                                             self.inventory.to_dict(self.world.catalog.fur_badges))
 
     def player_info(self) -> bytes:
