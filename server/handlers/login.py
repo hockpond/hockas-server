@@ -16,6 +16,7 @@ from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
 from protocol import Packet, PacketReader, legacy_packet
 from accounts import EmailTaken, NameTaken
+import social
 
 if TYPE_CHECKING:
     from player import Player
@@ -70,6 +71,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         send_skills(player, False)
         send_level(player)
     player.join_room(room)
+    social.on_login(player)
 
 
 @handles(Incoming.HANDSHAKE)
