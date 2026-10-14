@@ -60,9 +60,10 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_np_needs_room_owner_or_staff(self):
         player = await self.connect('Mouse', room='plain')
+        before = self.room_of('Mouse').round_code
         await self.command(player, 'np 7')
         self.assertIsNone(self.room_of('Mouse').forced_next_map)
-        self.assertNotEqual(self.room_of('Mouse').map_code, 7)
+        self.assertEqual(self.room_of('Mouse').round_code, before)
         owner = await self.connect('Owner', room='*strm_owner')
         await self.command(owner, 'np @7')
         self.assertEqual(self.room_of('Owner').map_code, 7)
