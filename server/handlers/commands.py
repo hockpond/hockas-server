@@ -27,10 +27,7 @@ class Command:
 
 COMMANDS: Dict[str, Command] = {}
 STAFF = (Role.MAPCREW, Role.MODERATOR)
-
-
-def can_control_room(player: Player) -> bool:
-    return player.room.owner_name() == player.name.lower() or player.has_role(*STAFF)
+MODERATORS = (Role.MODERATOR,)
 
 
 def command(*names: str, roles: Tuple[Role, ...] = ()):
@@ -49,31 +46,31 @@ def die(player: Player, argument: str) -> None:
         kill(player, player.room, death_type=0)
 
 
-@command('np')
+@command('np', roles=STAFF)
 def next_map(player: Player, argument: str) -> None:
     map_code = argument.lstrip('@')
-    if map_code.isdigit() and player.room and can_control_room(player):
+    if map_code.isdigit() and player.room:
         player.room.skip_to_map(int(map_code))
 
 
-@command('npp')
+@command('npp', roles=STAFF)
 def queue_map(player: Player, argument: str) -> None:
-    if not (player.room and can_control_room(player)):
+    if not player.room:
         return
     map_code = argument.lstrip('@')
     player.room.queued_map = int(map_code) if map_code.isdigit() else None
 
 
-@command('ch')
+@command('ch', roles=MODERATORS)
 def choose_shaman(player: Player, argument: str) -> None:
-    if player.room and argument and can_control_room(player):
+    if player.room and argument:
         player.room.next_shaman = argument
 
 
-@command('sy')
+@command('sy', roles=MODERATORS)
 def choose_sync(player: Player, argument: str) -> None:
     room = player.room
-    if not (room and can_control_room(player)):
+    if not room:
         return
     target = next((p for p in room.players if p.name.lower() == argument.lower()), None)
     room.set_sync(target or room.players[0])
@@ -81,16 +78,16 @@ def choose_sync(player: Player, argument: str) -> None:
     send_message(player, '<BV>' + room.sync_player.name)
 
 
-@command('sy?')
+@command('sy?', roles=MODERATORS)
 def show_sync(player: Player, argument: str) -> None:
     if player.room and player.room.sync_player:
         send_translated(player, 'SyncEnCours')
         send_message(player, '<BV>' + player.room.sync_player.name)
 
 
-@command('neige')
+@command('neige', roles=MODERATORS)
 def snow(player: Player, argument: str) -> None:
-    if player.room and can_control_room(player):
+    if player.room:
         asyncio.create_task(player.room.snow())
 
 
