@@ -1,7 +1,7 @@
 """Keep hopping racing rooms in the official game so a running map capture collects new maps by itself.
 
 In the game, type the room command once (e.g. /sala racing). Then run:
-    python tools/auto_rejoin.py [--every 3.5] [--minutes 30]
+    python tools/auto_rejoin.py [--every 2] [--minutes 30]
 
 Every few seconds it presses Enter, Up, Up, Enter in the Transformice window (opens chat, recalls the last
 command, sends it), so you land in a new room with a new map. It only types while the game window is in front:
@@ -101,7 +101,7 @@ def run(every: float, minutes: float, game: int, is_front: Callable[[], bool], s
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--every', type=float, default=3.5, help='seconds between room changes (min 3)')
+    parser.add_argument('--every', type=float, default=2.0, help='seconds between room changes (min 2)')
     parser.add_argument('--minutes', type=float, default=30)
     parser.add_argument('--dry-run', action='store_true', help='only check the game window is found')
     args = parser.parse_args(argv)
@@ -115,7 +115,7 @@ def main(argv=None) -> None:
         return
     user32.SetForegroundWindow(game)
     time.sleep(0.5)
-    hops = run(max(args.every, 3.0), args.minutes, game, lambda: user32.GetForegroundWindow() == game, press,
+    hops = run(max(args.every, 2.0), args.minutes, game, lambda: user32.GetForegroundWindow() == game, press,
                esc_pressed)
     print(f'done: {hops} room changes')
 
