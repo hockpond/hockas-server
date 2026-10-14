@@ -1,7 +1,7 @@
 """Experience, shaman level, skill tree rules and stat titles.
 
-XP curve and title thresholds come from the Transformice wiki (Experience, Title/Cheese, Title/First);
-skill trees from the client's ShamanSkillTree.
+XP curve and title thresholds come from the Transformice wiki (Experience, Title/Cheese, Title/First,
+Title/Bootcamp); mode stat goals and badges from the wiki's Badge page; skill trees from the client's ShamanSkillTree.
 """
 from __future__ import annotations
 
@@ -10,8 +10,27 @@ from typing import Dict, Iterable, List, NamedTuple, Tuple
 from roles import Role
 
 XP_PER_CHEESE = 20
+XP_PER_SURVIVAL = 20
 STARTING_TITLE = 0
 ADMIN_TITLES = [440, 442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 534]
+
+
+class ModeStat(NamedTuple):
+    stat_id: int
+    column: str
+    goal: int
+    badge: int
+
+
+MODE_STATS = (
+    ModeStat(30, 'racing_rounds', 1500, 124), ModeStat(31, 'racing_finished', 10000, 125),
+    ModeStat(32, 'racing_firsts', 10000, 126), ModeStat(33, 'racing_podiums', 10000, 127),
+    ModeStat(26, 'survivor_rounds', 1000, 120), ModeStat(27, 'survivor_shaman', 800, 121),
+    ModeStat(28, 'survivor_kills', 20000, 122), ModeStat(29, 'survivor_survived', 10000, 123),
+    ModeStat(42, 'defilante_rounds', 1500, 288), ModeStat(43, 'defilante_finished', 10000, 287),
+    ModeStat(44, 'defilante_points', 100000, 286),
+)
+STAT_COLUMNS = ('bootcamp',) + tuple(stat.column for stat in MODE_STATS)
 
 
 class SkillNode(NamedTuple):
@@ -32,6 +51,13 @@ FIRST_TITLES = [(1, 9), (10, 10), (100, 11), (200, 12), (300, 42), (400, 43), (5
                 (3800, 64), (4000, 65), (4500, 66), (5000, 67), (5500, 68), (6000, 69), (7000, 231), (8000, 232),
                 (9000, 233), (10000, 70), (12000, 224), (14000, 225), (16000, 226), (18000, 227), (20000, 202),
                 (25000, 228), (30000, 229), (35000, 230), (40000, 71)]
+BOOTCAMP_TITLES = [(1, 256), (3, 257), (5, 258), (7, 259), (10, 260), (15, 261), (20, 262), (25, 263), (30, 264),
+                   (40, 265), (50, 266), (60, 267), (70, 268), (80, 269), (90, 270), (100, 271), (120, 272), (140, 273),
+                   (160, 274), (180, 275), (200, 276), (250, 277), (300, 278), (350, 279), (400, 280), (500, 281),
+                   (600, 282), (700, 283), (800, 284), (900, 285), (1000, 286)]
+# past the last bootcamp title the series restarts with one more star per 1000 completions (level 9 = 8 stars)
+BOOTCAMP_STAR_STEP = 1000
+MAX_TITLE_STARS = 9
 
 SKILL_TREES = [[SkillNode(*node) for node in tree] for tree in [
     [(20, 0, 5), (21, 0, 5), (22, 5, 5), (23, 5, 5), (24, 5, 1), (25, 10, 5), (26, 10, 5), (27, 10, 1), (28, 15, 5),
@@ -66,10 +92,19 @@ def can_upgrade_skill(skills: Dict[int, int], skill_id: int, level: int) -> bool
     return False
 
 
-def unlocked_titles(cheese: int, firsts: int, roles: Iterable[int] = ()) -> List[int]:
-    return ([STARTING_TITLE] + [title for needed, title in CHEESE_TITLES if cheese >= needed]
-            + [title for needed, title in FIRST_TITLES if firsts >= needed]
-            + (ADMIN_TITLES if Role.ADMIN in roles else []))
+def unlocked_titles(cheese: int, firsts: int, roles: Iterable[int] = (), bootcamp: int = 0) -> Dict[int, int]:
+    titles = {STARTING_TITLE: 1}
+    titles.update((title, 1) for needed, title in CHEESE_TITLES if cheese >= needed)
+    titles.update((title, 1) for needed, title in FIRST_TITLES if firsts >= needed)
+    titles.update((title, min(1 + (bootcamp - needed) // BOOTCAMP_STAR_STEP, MAX_TITLE_STARS))
+                  for needed, title in BOOTCAMP_TITLES if bootcamp >= needed)
+    if Role.ADMIN in roles:
+        titles.update((title, 1) for title in ADMIN_TITLES)
+    return titles
+
+
+def stat_badges(stats: Dict[str, int]) -> List[int]:
+    return [stat.badge for stat in MODE_STATS if stats.get(stat.column, 0) >= stat.goal]
 
 
 def xp_to_next(level: int) -> int:

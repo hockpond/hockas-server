@@ -8,18 +8,20 @@ import os
 import sqlite3
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Optional, Tuple
 
 from inventory import STARTING_CHEESE, STARTING_FRAISE
 from nicknames import base_name, random_tag, tagged
+from progress import STAT_COLUMNS
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 PBKDF2_ROUNDS = 200_000
 LISTS = ('friends', 'ignores')
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
                  'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
-                 'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0}
+                 'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0,
+                 **{column: 0 for column in STAT_COLUMNS}}
 
 
 class NameTaken(Exception):
@@ -62,6 +64,7 @@ class Account:
     roles: List[int]
     playtime: int
     tag: int = 0
+    stats: Dict[str, int] = field(default_factory=dict)
 
     @property
     def full_name(self) -> str:
@@ -134,8 +137,8 @@ class Accounts:
                                                              random_tag()))
 
     def authenticate(self, login: str, client_hash: str) -> Optional[str]:
-        login = base_name(login)
         """Account name when `login` (name or email) and the password match."""
+        login = base_name(login)
         with self._connect() as conn:
             row = conn.execute('SELECT name, salt, password FROM accounts WHERE name = ? OR email = ?',
                                (login, login)).fetchone()
@@ -147,20 +150,33 @@ class Accounts:
         name = base_name(name)
         with self._connect() as conn:
             row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, shop_items,'
-                               ' skills, gender, roles, playtime, tag FROM accounts WHERE name = ?', (name,)).fetchone()
+                               ' skills, gender, roles, playtime, tag, ' + ', '.join(STAT_COLUMNS) + ' FROM accounts WHERE name = ?',
+                               (name,)).fetchone()
         if not row:
             return None
         skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
         return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10], roles=json.loads(row[11]),
-                       playtime=row[12], tag=row[13])
+                       playtime=row[12], tag=row[13], stats=dict(zip(STAT_COLUMNS, row[14:])))
 
     def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
-        name = base_name(name)
         """Adds to the totals and returns the new (cheese, firsts, xp)."""
+        name = base_name(name)
         with self._connect() as conn:
             conn.execute('UPDATE accounts SET cheese = cheese + ?, firsts = firsts + ?, xp = xp + ? WHERE name = ?',
                          (cheese, firsts, xp, name))
             return conn.execute('SELECT cheese, firsts, xp FROM accounts WHERE name = ?', (name,)).fetchone()
+
+    def add_mode_stats(self, name: str, deltas: Dict[str, int]) -> Dict[str, int]:
+        name = base_name(name)
+        unknown = deltas.keys() - set(STAT_COLUMNS)
+        if unknown:
+            raise ValueError(f'unknown stats {sorted(unknown)}')
+        with self._connect() as conn:
+            if deltas:
+                conn.execute('UPDATE accounts SET ' + ', '.join(f'{column} = {column} + ?' for column in deltas)
+                             + ' WHERE name = ?', (*deltas.values(), name))
+            row = conn.execute('SELECT ' + ', '.join(STAT_COLUMNS) + ' FROM accounts WHERE name = ?', (name,)).fetchone()
+        return dict(zip(STAT_COLUMNS, row)) if row else {}
 
     def save_inventory(self, name: str, cheese: int, strawberries: int, items: dict) -> None:
         name = base_name(name)
