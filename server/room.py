@@ -8,7 +8,8 @@ import time
 from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 from funcorp import FunCorp
-from maps import RACING, CustomMap
+import maps
+from maps import RACING, VANILLA, CustomMap
 from messages import broadcast_translated
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
@@ -17,8 +18,6 @@ if TYPE_CHECKING:
     from player import Player
     from world import World
 
-ROUND_SECONDS = 120
-RACING_ROUND_SECONDS = 60
 RACING_ROUNDS = 10
 RACING_POINTS = {1: 4, 2: 3, 3: 2}
 RACING_OTHER_POINTS = 1
@@ -31,6 +30,7 @@ MODES = ('bootcamp', 'vanilla', 'survivor', 'racing', 'defilante')  # official p
 BAN_VOTES = 8
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
+BOOTCAMP_RESPAWN_SECONDS = 2
 
 
 class Room:
@@ -41,6 +41,7 @@ class Room:
         self.map_code = 0
         self.custom_map: Optional[CustomMap] = None
         self.game_round = 0
+        self.rotation_slot = -1
         self.forced_next_map: Optional[int] = None
         self.queued_map: Optional[int] = None
         self.next_shaman: Optional[str] = None
@@ -50,7 +51,7 @@ class Room:
         self.ban_votes: Dict[str, Set[str]] = {}
         self.banned_until: Dict[str, float] = {}
         self.round_started_at = time.monotonic()
-        self.round_ends_at = self.round_started_at + ROUND_SECONDS
+        self.round_ends_at = self.round_started_at + maps.round_seconds(VANILLA)
         self.finished_count = 0
         self.round_over = asyncio.Event()
         self.funcorp = FunCorp(self)
@@ -70,8 +71,16 @@ class Room:
         return self.mode == 'racing'
 
     @property
+    def is_bootcamp(self) -> bool:
+        return self.mode == 'bootcamp'
+
+    @property
+    def map_category(self) -> int:
+        return self.custom_map.category if self.custom_map else VANILLA
+
+    @property
     def round_seconds(self) -> int:
-        return RACING_ROUND_SECONDS if self.is_racing else ROUND_SECONDS
+        return maps.round_seconds(self.map_category)
 
     def owner_name(self) -> Optional[str]:
         match = re.fullmatch(r'\*?strm_(.+)', self.name, re.I)
@@ -141,13 +150,31 @@ class Room:
             self.set_round_time(HURRY_SECONDS)
 
     def pick_map(self) -> int:
-        if self.is_racing:
-            racing = [custom.code for custom in self.world.maps.racing()]
-            if len(racing) > 1 and self.map_code in racing:
-                racing.remove(self.map_code)
-            if racing:
-                return random.choice(racing)
-        return random.choice(VANILLA_MAPS)
+        """Next slot of the mode's rotation; a slot with no extracted maps plays a vanilla map."""
+        rotation = maps.ROTATIONS[self.mode]
+        self.rotation_slot = (self.rotation_slot + 1) % len(rotation)
+        codes = [custom.code for custom in self.world.maps.in_categories(rotation[self.rotation_slot])]
+        if len(codes) > 1 and self.map_code in codes:
+            codes.remove(self.map_code)
+        return random.choice(codes) if codes else random.choice(VANILLA_MAPS)
+
+    def pick_shamans(self, chosen: Optional[Player]) -> None:
+        count = min(maps.shamans(self.map_category), len(self.players) - 1)
+        if count <= 0:
+            return
+        ranked = sorted(self.players, key=lambda p: (p is not chosen, -p.score, random.random()))
+        for player in ranked[:count]:
+            player.is_shaman = True
+
+    def respawn_later(self, player: Player) -> None:
+        """Bootcamp: mice come back at the start 2 seconds after dying or entering the hole."""
+        if self.is_bootcamp:
+            asyncio.get_running_loop().call_later(BOOTCAMP_RESPAWN_SECONDS, self.bring_back, player, self.round_code)
+
+    def bring_back(self, player: Player, round_code: int) -> None:
+        if player.room is self and round_code == self.round_code and not player.is_playing:
+            player.is_dead = player.has_finished = player.has_cheese = False
+            self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True))
 
     def set_round_time(self, seconds: int) -> None:
         self.round_ends_at = time.monotonic() + seconds
@@ -171,12 +198,7 @@ class Room:
             player.reset_round_state()
         chosen = next((p for p in self.players if p.name.lower() == (self.next_shaman or '').lower()), None)
         self.next_shaman = None
-        if self.is_racing:
-            pass
-        elif chosen:
-            chosen.is_shaman = True
-        elif len(self.players) > 1:
-            max(self.players, key=lambda p: (p.score, random.random())).is_shaman = True
+        self.pick_shamans(chosen)
         if self.sync_player not in self.players:
             self.sync_player = self.players[0] if self.players else None
         for player in self.players:
@@ -205,7 +227,7 @@ class Room:
         seconds_left = max(1, int(self.round_ends_at - time.monotonic()))
         new_map = Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
         if self.custom_map:
-            category = RACING if self.custom_map.is_racing else self.custom_map.category
+            category = RACING if self.custom_map.is_racing else max(self.custom_map.category, 0)
             new_map.int(len(self.custom_map.compressed)).raw(self.custom_map.compressed)
             new_map.utf(self.custom_map.author).byte(category)
         else:
@@ -213,8 +235,8 @@ class Room:
         player.send(new_map.bool(False).bool(False).bool(False).bool(False).int(0))
         player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
                     .raw(b''.join(p.player_info() for p in self.players)))
-        shaman_id = next((p.id for p in self.players if p.is_shaman), 0)
-        player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_id).int(0)  # second shaman id
+        shaman_ids = [p.id for p in self.players if p.is_shaman] + [0, 0]
+        player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
         if self.is_racing:
             leader = self.racing_leader()
@@ -260,6 +282,9 @@ class Room:
         return sum(p.is_playing for p in self.players)
 
     def end_round_if_everyone_done(self) -> None:
-        """The round ends once no non-shaman mouse is still playing; a lone shaman never blocks it."""
+        """The round ends once no non-shaman mouse is still playing; a lone shaman never blocks it.
+        Bootcamp mice respawn, so there only the timer ends the round."""
+        if self.is_bootcamp and self.players:
+            return
         if not any(p.is_playing and not p.is_shaman for p in self.players):
             self.round_over.set()
