@@ -7,8 +7,8 @@ The real server sends the shop catalog itself; we derive it from what the client
 - furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every fourrures/f<id>.swf
 - shaman object skins: every chamanes/o<base>,<skin>.swf
 Prices are not in any client file: they come from server/shop_prices.json (official prices, written by
-tools/fetch_shop_prices.py). Items it lists as not sold are left out of the shop; items it doesn't know
-(newer than the wiki) get the most common official price of their category.
+tools/fetch_shop_prices.py). Items without an official price (not sold officially, or newer than the wiki)
+stay in the shop with the most common official price of their category.
 """
 import json, lzma, os, re, struct, zlib
 from collections import Counter
@@ -165,8 +165,8 @@ def shaman_item_id(base, skin):
 
 
 class Prices:
-    """Official [cheese, fraises] per item; `None` = not sold; unknown items get their category's usual price
-    (or the most common price overall for a category the wiki doesn't list)."""
+    """Official [cheese, fraises] per item. Items without one (`None` = not sold officially, or not listed) get
+    their category's usual price, or the most common price overall for a category the wiki doesn't list."""
 
     def __init__(self, known):
         self.known = known
@@ -182,8 +182,8 @@ class Prices:
         self.guessed = []
 
     def get(self, group, key):
-        """[cheese, fraises] for `key`, or None when the item is officially not sold."""
-        if key in self.known:
+        """[cheese, fraises] for `key`: the official price, else the usual one (and `key` goes in `guessed`)."""
+        if self.known.get(key) is not None:
             return self.known[key]
         self.guessed.append(key)
         return self.usual.get(group, self.overall)
@@ -203,13 +203,8 @@ def load_prices(path=PRICES):
 
 
 def priced(rows, prices):
-    """[group, index, slots] rows -> [group, index, slots, cheese, fraises], dropping items that aren't sold."""
-    out = []
-    for group, index, slots in rows:
-        price = prices.get(group, (group, index))
-        if price is not None:
-            out.append([group, index, slots, *price])
-    return out
+    """[group, index, slots] rows -> [group, index, slots, cheese, fraises]; every item stays in the shop."""
+    return [[group, index, slots, *prices.get(group, (group, index))] for group, index, slots in rows]
 
 
 def build():
