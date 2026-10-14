@@ -60,6 +60,7 @@ class Outgoing:
     CHAT_MESSAGE = (6, 6)
     MESSAGE = (6, 9)
     TRANSLATED_MESSAGE = (6, 20)
+    INFO_WINDOW = (28, 46)
     PLAYER_EMOTE = (8, 1)
     PLAYER_CROUCH = (4, 9)
 

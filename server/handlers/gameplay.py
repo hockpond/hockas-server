@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from dispatch import handles
 from handlers.progression import CHEESE_PER_HOLE, reward_cheese
+from messages import PINK, send_translated
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader, legacy_packet
 
@@ -89,7 +90,7 @@ def on_shaman_summon(player: Player, packet: PacketReader) -> None:
 def on_chat(player: Player, packet: PacketReader) -> None:
     message = packet.utf().strip()[:MAX_CHAT_LENGTH]
     if not player.is_guest and player.world.accounts.active_sanction(player.name, 'mute'):
-        player.send(Packet(Outgoing.TRANSLATED_MESSAGE).bool(False).utf('$chat.message.erreurMute').byte(0))
+        send_translated(player, 'chat.message.erreurMute', color=PINK)
         return
     if message and player.room:
         player.room.broadcast(Packet(Outgoing.CHAT_MESSAGE).utf(player.name).utf(message).bool(False))
