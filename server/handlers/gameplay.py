@@ -9,6 +9,7 @@ from handlers.progression import CHEESE_PER_HOLE, reward_cheese
 from messages import PINK, send_translated
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader, legacy_packet
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -109,7 +110,7 @@ def on_join_room(player: Player, packet: PacketReader) -> None:
     room = player.world.rooms.get(name)
     if room and room.is_banned(player.name):
         return
-    if room and room.password and password != room.password and room.creator != player.name.lower():
+    if room and room.password and password != room.password and room.creator != name_key(player.name):
         player.send(Packet(Outgoing.ROOM_PASSWORD).utf(name))
         return
     player.join_room(name)
