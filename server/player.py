@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Dict, Optional
 
 from dispatch import ROUTES
-from inventory import DEFAULT_FUR_COLOR, Inventory
+from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
 from opcodes import Incoming
 from protocol import Packet, PacketReader, frame, read_frame
 
@@ -32,7 +32,7 @@ class Player:
         self.gender = 0
         self.xp = 0
         self.skills: Dict[int, int] = {}
-        self.inventory = Inventory()
+        self.inventory = Inventory(cheese=GUEST_CHEESE, strawberries=GUEST_FRAISE)
         self.captcha: Optional[str] = None
         self.is_dead = self.has_finished = self.has_cheese = self.is_shaman = False
 
@@ -61,7 +61,7 @@ class Player:
 
     def save_inventory(self) -> None:
         if not self.is_guest:
-            self.world.store.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
+            self.world.accounts.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
                                             self.inventory.to_dict(self.world.catalog.fur_badges))
 
     def player_info(self) -> bytes:

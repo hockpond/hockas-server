@@ -6,7 +6,7 @@ from support import Client, block, client_hash, utf
 from catalog import Catalog
 from opcodes import Incoming, LoginResult, Outgoing, Tribulle
 from server import start
-from store import AccountStore
+from accounts import Accounts
 from world import World
 
 CATALOG = Catalog.load()
@@ -18,12 +18,10 @@ def login_body(name: str, password: str = '') -> bytes:
 
 
 def change_gender_body(sequence: int, gender: int) -> bytes:
-    """What the profile's gender radio buttons send (client: V_ST_ChangerDeGenre in OutTribulleLegacyPacket)."""
     return Tribulle.CHANGE_GENDER.to_bytes(2, 'big') + sequence.to_bytes(4, 'big') + gender.to_bytes(4, 'big')
 
 
 async def next_tribulle(client: Client, code: int):
-    """Next 60,1 packet carrying tribulle `code`, as a reader positioned after the code."""
     while True:
         packet = await client.wait_for(Outgoing.TRIBULLE)
         if packet.short() == code:
@@ -32,8 +30,8 @@ async def next_tribulle(client: Client, code: int):
 
 class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.store = AccountStore(support.temp_db_path(self))
-        self.world = World(self.store, CATALOG)
+        self.accounts = Accounts(support.temp_db_path(self))
+        self.world = World(self.accounts, CATALOG)
         self.server = await start(self.world, port=0)
         self.port = self.server.sockets[0].getsockname()[1]
 
@@ -66,7 +64,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.wait_for(Outgoing.CAPTCHA)
             await self.register(client, 'mOUSE')
             await client.wait_for(Outgoing.JOINED_ROOM)
-        self.assertIsNotNone(self.store.get('Mouse'))
+        self.assertIsNotNone(self.accounts.get('Mouse'))
 
         async with Client(self.port) as client:
             await client.send(Incoming.LOGIN, login_body('Mouse', 'wrong'))
@@ -88,7 +86,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertLess(codes.index(Outgoing.SKILLS), codes.index(Outgoing.LEVEL))
 
     async def test_taken_name(self):
-        self.store.create('Mouse', '', 'x')
+        self.accounts.create('Mouse', '', 'x')
         async with Client(self.port) as client:
             await self.register(client, 'Mouse')
             self.assertEqual((await client.wait_for(Outgoing.LOGIN_RESULT)).byte(), LoginResult.NAME_TAKEN)
@@ -104,20 +102,42 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((gain.byte(), gain.byte()), (0, 1))
             await client.send(Incoming.COMMAND, utf('profil'))
             self.assertEqual((await client.wait_for(Outgoing.PROFILE)).utf(), 'Mouse')
-        account = self.store.get('Mouse')
+        account = self.accounts.get('Mouse')
         self.assertEqual((account.cheese, account.firsts, account.xp), (1, 1, 20))
-        self.assertEqual(account.shop_cheese, 5001)
+        self.assertEqual(account.shop_cheese, 1)
+
+    async def test_new_account_starts_broke_and_guest_with_100(self):
+        async with Client(self.port) as client:
+            await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.OPEN_SHOP)
+            shop = await client.wait_for(Outgoing.SHOP_DATA)
+            self.assertEqual((shop.int(), shop.int()), (0, 0))
+            item_id = next(iter(CATALOG.clothing))
+            await client.send(Incoming.BUY_CLOTHING, item_id.to_bytes(4, 'big') + b'\x00')
+            await client.settle()
+            self.assertFalse([p for p in client.received if (p[0], p[1]) == Outgoing.SHOP_ITEM_OWNED])
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Guest'))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.OPEN_SHOP)
+            shop = await client.wait_for(Outgoing.SHOP_DATA)
+            self.assertEqual((shop.int(), shop.int()), (100, 100))
 
     async def test_bought_item_survives_reconnect(self):
         item_id = next(iter(CATALOG.clothing))
         async with Client(self.port) as client:
             await self.register(client, 'Mouse')
             await client.wait_for(Outgoing.JOINED_ROOM)
+        self.accounts.save_inventory('Mouse', 5000, 500, {})
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
+            await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.BUY_CLOTHING, item_id.to_bytes(4, 'big') + b'\x00')
             await client.wait_for(Outgoing.SHOP_ITEM_OWNED)
             await client.send(Incoming.EQUIP_CLOTHING, item_id.to_bytes(4, 'big'))
             await client.wait_for(Outgoing.SHOP_LOOK)
-        account = self.store.get('Mouse')
+        account = self.accounts.get('Mouse')
         self.assertIn(item_id, dict(account.items['clothing']))
         self.assertLess(account.shop_cheese, 5000)
         self.assertNotEqual(account.items['look'], '1;0,0,0,0,0,0,0,0,0,0,0,0')
@@ -132,9 +152,9 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             changed = await next_tribulle(client, Tribulle.GENDER_CHANGED)
             self.assertEqual((changed.utf(), changed.int()), ('Mouse', 2))
             info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
-            info.take(12)  # sequence, id, avatar
+            info.take(12)
             self.assertEqual(info.int(), 2)
-        self.assertEqual(self.store.get('Mouse').gender, 2)
+        self.assertEqual(self.accounts.get('Mouse').gender, 2)
 
         async with Client(self.port) as client:
             await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
@@ -144,7 +164,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('profil'))
             profile = await client.wait_for(Outgoing.PROFILE)
-            profile.utf(), profile.take(9)  # id, created, role
+            profile.utf(), profile.take(9)
             self.assertEqual(profile.byte(), 2)
 
     async def test_invalid_gender_is_refused(self):
@@ -154,7 +174,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.TRIBULLE, change_gender_body(1, 9))
             result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
             self.assertEqual((result.int(), result.byte()), (1, Tribulle.INVALID_ID))
-        self.assertEqual(self.store.get('Mouse').gender, 0)
+        self.assertEqual(self.accounts.get('Mouse').gender, 0)
 
     async def test_guest_gender_lasts_the_session_only(self):
         async with Client(self.port) as client:
@@ -164,7 +184,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
             self.assertEqual((result.int(), result.byte()), (1, Tribulle.SUCCESS))
             self.assertEqual(self.world.find_player('*Mouse').gender, 1)
-        self.assertIsNone(self.store.get('*Mouse'))
+        self.assertIsNone(self.accounts.get('*Mouse'))
 
 
 if __name__ == '__main__':

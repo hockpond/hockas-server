@@ -30,7 +30,8 @@ class CatalogTest(unittest.TestCase):
 
     def test_shipped_catalog_loads(self):
         self.assertTrue(self.catalog.clothing and self.catalog.shaman and self.catalog.banners)
-        self.assertEqual(self.catalog.clothing[1], CatalogItem(0, 1, 5, 200, 20))
+        self.assertEqual(self.catalog.clothing[1], CatalogItem(0, 1, 5, 500, 50))
+        self.assertEqual(self.catalog.clothing[clothing_id(0, 3)].fraise_price, 0)
 
     def test_fur_badges(self):
         self.assertEqual(self.catalog.fur_badge(CatalogItem(FUR_CATEGORY, 27, 0, 500, 50)), 2)
@@ -60,6 +61,12 @@ class InventoryTest(unittest.TestCase):
         self.assertFalse(inventory.pay(True, 0, 11))
         self.assertTrue(inventory.pay(True, 999, 10))
         self.assertEqual((inventory.cheese, inventory.strawberries), (0, 0))
+
+    def test_zero_price_means_not_sold_for_that_currency(self):
+        inventory = Inventory(cheese=100, strawberries=10)
+        self.assertFalse(inventory.pay(True, 20, 0))
+        self.assertFalse(inventory.pay(False, 0, 5))
+        self.assertEqual((inventory.cheese, inventory.strawberries), (100, 10))
 
     def test_toggle_clothing_and_fur(self):
         inventory = Inventory()
