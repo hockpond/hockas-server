@@ -148,6 +148,34 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.utf(), '$SyncEnCours')
         self.assertIn('Other', (await owner.wait_for(Outgoing.MESSAGE)).utf())
 
+    async def test_commands_confirm_in_chat(self):
+        modo = await self.connect('Modo', room='mine', roles=[Role.MODERATOR])
+        other = await self.connect('Other', room='mine')
+
+        async def last_translated(client):
+            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
+            reply.bool()
+            return reply.utf(), [reply.utf() for _ in range(reply.byte())]
+
+        await self.command(modo, 'np @7')
+        self.assertIn('@7', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'npp @9')
+        self.assertEqual(await last_translated(other), ('$ProchaineCarteAvecInfo', ['@9']))
+        await self.command(modo, 'npp')
+        self.assertEqual(await last_translated(other), ('$ProchaineCarteAleatoire', []))
+        await self.command(modo, 'ch other')
+        self.assertEqual(await last_translated(other), ('$ProchaineChamane', ['Other']))
+        await self.command(modo, 'ch other')
+        self.assertEqual(await last_translated(other), ('$PasProchaineChamane', ['Other']))
+        await self.command(modo, 'neige')
+        self.assertIn('Snow', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'pw cheese')
+        self.assertIn('password set', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'pw')
+        self.assertIn('password removed', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(other, 'ban modo')
+        self.assertIn('1/8', (await other.wait_for(Outgoing.MESSAGE)).utf())
+
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
         await self.command(player, 'racing')
