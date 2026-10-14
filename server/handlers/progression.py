@@ -31,7 +31,7 @@ def send_skills(player: Player, open_tree: bool) -> None:
 
 def reward_cheese(player: Player, first: bool) -> None:
     """Account stats, XP and any title the new totals unlock, for a cheese brought to the hole."""
-    cheese, firsts, player.xp = player.world.store.add_stats(player.name, CHEESE_PER_HOLE, int(first),
+    cheese, firsts, player.xp = player.world.accounts.add_stats(player.name, CHEESE_PER_HOLE, int(first),
                                                              progress.XP_PER_CHEESE)
     before = progress.unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - int(first))
     assert player.room is not None
@@ -42,17 +42,17 @@ def reward_cheese(player: Player, first: bool) -> None:
 
 
 def choose_title(player: Player, title: int) -> None:
-    account = player.world.store.get(player.name)
+    account = player.world.accounts.get(player.name)
     assert account is not None
     if title in progress.unlocked_titles(account.cheese, account.firsts):
         player.title = title
-        player.world.store.set_title(player.name, title)
+        player.world.accounts.set_title(player.name, title)
         player.send(Packet(Outgoing.TITLE_CHANGED).byte(0).short(title))
 
 
 def send_profile(player: Player, name: str) -> None:
     """Profile of a registered account, online or not (client: InPlayerProfile)."""
-    account = player.world.store.get(name)
+    account = player.world.accounts.get(name)
     if not account:
         return
     online = player.world.find_player(account.name)
@@ -80,7 +80,7 @@ def on_upgrade_skill(player: Player, packet: PacketReader) -> None:
     skill_id = packet.byte()
     if not player.is_guest and progress.can_upgrade_skill(player.skills, skill_id, progress.level_of(player.xp)):
         player.skills[skill_id] = player.skills.get(skill_id, 0) + 1
-        player.world.store.save_skills(player.name, player.skills)
+        player.world.accounts.save_skills(player.name, player.skills)
     send_skills(player, True)
 
 
@@ -88,5 +88,5 @@ def on_upgrade_skill(player: Player, packet: PacketReader) -> None:
 def on_reset_skills(player: Player, packet: PacketReader) -> None:
     if not player.is_guest:
         player.skills = {}
-        player.world.store.save_skills(player.name, player.skills)
+        player.world.accounts.save_skills(player.name, player.skills)
     send_skills(player, True)

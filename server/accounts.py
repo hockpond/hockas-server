@@ -47,7 +47,7 @@ def stretch(client_hash: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, PBKDF2_ROUNDS)
 
 
-class AccountStore:
+class Accounts:
     def __init__(self, path: str = DEFAULT_PATH):
         self.path = path
         with self._connect() as conn:

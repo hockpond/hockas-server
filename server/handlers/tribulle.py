@@ -36,7 +36,7 @@ def change_gender(player: Player, sequence: int, gender: int) -> None:
         return
     player.gender = gender
     if not player.is_guest:
-        player.world.store.set_gender(player.name, gender)
+        player.world.accounts.set_gender(player.name, gender)
     player.send(tribulle_packet(Tribulle.CHANGE_GENDER_RESULT).int(sequence).byte(Tribulle.SUCCESS))
     player.send(tribulle_packet(Tribulle.GENDER_CHANGED).utf(player.name).int(gender))
     send_user_game_info(player)
