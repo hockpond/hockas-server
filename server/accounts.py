@@ -80,8 +80,10 @@ class Accounts:
                 raise NameTaken(name)
             if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
                 raise EmailTaken(email)
-            conn.execute('INSERT INTO accounts (name, email, salt, password, created) VALUES (?, ?, ?, ?, ?)',
-                         (name, email or None, salt, stretch(client_hash, salt), int(time.time())))
+            # balances are explicit: an older database keeps the old starting amounts as column defaults
+            conn.execute('INSERT INTO accounts (name, email, salt, password, created, shop_cheese, shop_fraise)'
+                         ' VALUES (?, ?, ?, ?, ?, ?, ?)', (name, email or None, salt, stretch(client_hash, salt),
+                                                          int(time.time()), STARTING_CHEESE, STARTING_FRAISE))
 
     def authenticate(self, login: str, client_hash: str) -> Optional[str]:
         """Account name when `login` (name or email) and the password match."""

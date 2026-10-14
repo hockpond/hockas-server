@@ -106,12 +106,34 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.wait_for(Outgoing.PROFILE)).utf(), 'Mouse')
         account = self.accounts.get('Mouse')
         self.assertEqual((account.cheese, account.firsts, account.xp), (1, 1, 20))
-        self.assertEqual(account.shop_cheese, 5001)
+        self.assertEqual(account.shop_cheese, 1)
+
+    async def test_new_account_starts_broke_and_guest_with_100(self):
+        async with Client(self.port) as client:
+            await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.OPEN_SHOP)
+            shop = await client.wait_for(Outgoing.SHOP_DATA)
+            self.assertEqual((shop.int(), shop.int()), (0, 0))
+            item_id = next(iter(CATALOG.clothing))
+            await client.send(Incoming.BUY_CLOTHING, item_id.to_bytes(4, 'big') + b'\x00')
+            await client.settle()
+            self.assertFalse([p for p in client.received if (p[0], p[1]) == Outgoing.SHOP_ITEM_OWNED])
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Guest'))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.OPEN_SHOP)
+            shop = await client.wait_for(Outgoing.SHOP_DATA)
+            self.assertEqual((shop.int(), shop.int()), (100, 100))
 
     async def test_bought_item_survives_reconnect(self):
         item_id = next(iter(CATALOG.clothing))
         async with Client(self.port) as client:
             await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+        self.accounts.save_inventory('Mouse', 5000, 500, {})
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.BUY_CLOTHING, item_id.to_bytes(4, 'big') + b'\x00')
             await client.wait_for(Outgoing.SHOP_ITEM_OWNED)
