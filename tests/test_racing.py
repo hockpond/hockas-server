@@ -107,7 +107,7 @@ class RacingTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((players['*Aa'], players['*Bb'], players['*Cc'], players['*Dd']), (4, 3, 2, 0))
 
         room.game_round = RACING_ROUNDS - 1
-        room.end_racing_round()
+        room.end_game_round()
         await clients[0].settle()
         messages = [PacketReader(p[2:]).utf() for p in clients[3].received if (p[0], p[1]) == Outgoing.MESSAGE]
         self.assertTrue(any('*Aa' in m and 'wins the game' in m for m in messages))

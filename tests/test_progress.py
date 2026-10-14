@@ -45,14 +45,24 @@ class SkillTest(unittest.TestCase):
 
 class TitleTest(unittest.TestCase):
     def test_unlocks(self):
-        self.assertEqual(progress.unlocked_titles(0, 0), [0])
-        self.assertEqual(progress.unlocked_titles(4, 0), [0])
-        self.assertEqual(progress.unlocked_titles(5, 0), [0, 5])
-        self.assertEqual(progress.unlocked_titles(20, 1), [0, 5, 6, 9])
+        self.assertEqual(list(progress.unlocked_titles(0, 0)), [0])
+        self.assertEqual(list(progress.unlocked_titles(4, 0)), [0])
+        self.assertEqual(list(progress.unlocked_titles(5, 0)), [0, 5])
+        self.assertEqual(list(progress.unlocked_titles(20, 1)), [0, 5, 6, 9])
 
     def test_admins_get_the_admin_titles(self):
-        self.assertEqual(progress.unlocked_titles(0, 0, [Role.ADMIN]), [0] + progress.ADMIN_TITLES)
-        self.assertEqual(progress.unlocked_titles(0, 0, [Role.MODERATOR]), [0])
+        self.assertEqual(list(progress.unlocked_titles(0, 0, [Role.ADMIN])), [0] + progress.ADMIN_TITLES)
+        self.assertEqual(list(progress.unlocked_titles(0, 0, [Role.MODERATOR])), [0])
+
+    def test_bootcamp_titles_gain_stars_every_1000(self):
+        self.assertEqual(progress.unlocked_titles(0, 0, bootcamp=3), {0: 1, 256: 1, 257: 1})
+        self.assertEqual(progress.unlocked_titles(0, 0, bootcamp=1001)[256], 2)
+        self.assertEqual(progress.unlocked_titles(0, 0, bootcamp=1001)[286], 1)
+        titles = progress.unlocked_titles(0, 0, bootcamp=50000)
+        self.assertEqual((titles[256], titles[286]), (9, 9))
+
+    def test_stat_badges(self):
+        self.assertEqual(progress.stat_badges({'racing_rounds': 1500, 'survivor_kills': 19999}), [124])
 
     def test_thresholds_are_increasing(self):
         for table in (progress.CHEESE_TITLES, progress.FIRST_TITLES):
