@@ -3,6 +3,8 @@
 #   docker compose logs -f game
 #   docker compose down
 # The game server uses the same server/accounts.db (accounts and maps) as the non-Docker run.
+# TLS: certs/ (tools/certs.py renew --name localhost) is mounted read-only; the server reloads renewed files.
+#   docker compose --profile certs run --rm certs    renews them from the signing CA in TFM_ISSUER (default ~/.tfm/ca)
 name: tfm
 
 x-hardening: &hardening
@@ -33,6 +35,12 @@ services:
         target: /data
         bind:
           create_host_path: false
+      - type: bind
+        source: ${TFM_CERTS:-./certs}
+        target: /certs
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       assets:
         condition: service_healthy
@@ -45,3 +53,22 @@ services:
     image: tfm-assets:local
     ports:
       - "127.0.0.1:8801:8801"
+
+  certs:
+    <<: *hardening
+    profiles: [certs]
+    restart: "no"
+    image: tfm-server:local
+    entrypoint: ["python", "tools/certs.py"]
+    command: ["renew", "--issuer", "/issuer", "--out", "/certs", "--name", "${TFM_HOSTNAME:-localhost}"]
+    network_mode: none
+    volumes:
+      - type: bind
+        source: ${TFM_CERTS:-./certs}
+        target: /certs
+      - type: bind
+        source: ${TFM_ISSUER:-~/.tfm/ca}
+        target: /issuer
+        read_only: true
+        bind:
+          create_host_path: false

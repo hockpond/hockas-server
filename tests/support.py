@@ -101,12 +101,13 @@ class FakeWriter:
 class Client:
     """A scripted game client over a real socket."""
 
-    def __init__(self, port: int):
-        self.port = port
+    def __init__(self, port: int, tls=None):
+        self.port, self.tls = port, tls
         self.received = []
 
     async def __aenter__(self):
-        self.reader, self.writer = await asyncio.open_connection('127.0.0.1', self.port)
+        self.reader, self.writer = await asyncio.open_connection(
+            '127.0.0.1', self.port, ssl=self.tls, server_hostname='localhost' if self.tls else None)
         self.task = asyncio.ensure_future(self._read())
         return self
 

@@ -24,10 +24,11 @@ RUN groupadd --system --gid 10001 tfm \
  && useradd --system --uid 10001 --gid tfm --no-create-home --shell /usr/sbin/nologin tfm \
  && install --directory --owner tfm --group tfm /data
 COPY server/ server/
+COPY tools/certs.py tools/
 USER tfm
 VOLUME /data
 EXPOSE 11801
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import socket; socket.create_connection(('127.0.0.1', 11801), 2).close()"]
 ENTRYPOINT ["python", "server/server.py", "--host", "0.0.0.0", "--db", "/data/accounts.db"]
-CMD []
+CMD ["--tls-cert", "/certs/server.pem", "--tls-key", "/certs/server.key"]
