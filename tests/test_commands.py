@@ -1,0 +1,142 @@
+import unittest
+
+import support
+from support import Client, client_hash, utf
+from accounts import Accounts
+from catalog import Catalog
+from opcodes import Incoming, Outgoing
+from protocol import PacketReader
+from roles import Role
+from server import start
+from world import World
+
+CATALOG = Catalog.load()
+PASSWORD = 'not-a-real-password'
+
+
+def login_body(name: str, password: str = '') -> bytes:
+    return support.block(utf(name) + b'\x2e' + utf(client_hash(password) if password else '') + utf('') + utf(''))
+
+
+def join_body(room: str, password: str = '') -> bytes:
+    return utf('') + utf(room) + utf(password) + b'\x00'
+
+
+class CommandTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.accounts = Accounts(support.temp_db_path(self))
+        self.world = World(self.accounts, CATALOG)
+        self.server = await start(self.world, port=0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        self.clients = []
+
+    async def asyncTearDown(self):
+        for client in self.clients:
+            await client.__aexit__()
+        self.server.close()
+        await self.server.wait_closed()
+        for room in list(self.world.rooms.values()):
+            room.round_task.cancel()
+
+    async def connect(self, name: str, room: str = '', roles=()) -> Client:
+        if not self.accounts.get(name):
+            self.accounts.create(name, '', client_hash(PASSWORD))
+        self.accounts.set_roles(name, list(roles))
+        client = await Client(self.port).__aenter__()
+        self.clients.append(client)
+        await client.send(Incoming.LOGIN, login_body(name, PASSWORD))
+        await client.wait_for(Outgoing.JOINED_ROOM)
+        if room:
+            await client.send(Incoming.JOIN_ROOM, join_body(room))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+        return client
+
+    async def command(self, client: Client, text: str) -> None:
+        await client.send(Incoming.COMMAND, utf(text))
+        await client.settle()
+
+    def room_of(self, name: str):
+        return self.world.find_player(name).room
+
+    async def test_np_needs_room_owner_or_staff(self):
+        player = await self.connect('Mouse', room='plain')
+        await self.command(player, 'np 7')
+        self.assertIsNone(self.room_of('Mouse').forced_next_map)
+        self.assertNotEqual(self.room_of('Mouse').map_code, 7)
+        owner = await self.connect('Owner', room='*strm_owner')
+        await self.command(owner, 'np @7')
+        self.assertEqual(self.room_of('Owner').map_code, 7)
+        crew = await self.connect('Crew', room='other', roles=[Role.MAPCREW])
+        await self.command(crew, 'np 8')
+        self.assertEqual(self.room_of('Crew').map_code, 8)
+
+    async def test_npp_and_ch_apply_to_the_next_round(self):
+        owner = await self.connect('Owner', room='*strm_owner')
+        await self.connect('Other', room='*strm_owner')
+        room = self.room_of('Owner')
+        await self.command(owner, 'npp 12')
+        await self.command(owner, 'ch other')
+        self.assertNotEqual(room.map_code, 12)
+        room.round_over.set()
+        await owner.settle()
+        self.assertEqual(room.map_code, 12)
+        self.assertTrue(self.world.find_player('Other').is_shaman)
+
+    async def test_room_password(self):
+        creator = await self.connect('Creator', room='secret')
+        await self.command(creator, 'pw cheese')
+        other = await self.connect('Other')
+        await other.send(Incoming.JOIN_ROOM, join_body('secret'))
+        self.assertEqual((await other.wait_for(Outgoing.ROOM_PASSWORD)).utf(), 'secret')
+        await other.send(Incoming.JOIN_ROOM, join_body('secret', 'cheese'))
+        await other.wait_for(Outgoing.JOINED_ROOM)
+        self.assertEqual(self.room_of('Other').name, 'secret')
+
+    async def test_no_password_on_official_rooms(self):
+        player = await self.connect('Mouse', room='vanilla1')
+        await self.command(player, 'pw cheese')
+        self.assertEqual(self.room_of('Mouse').password, '')
+
+    async def test_owner_bans_from_strm_room(self):
+        owner = await self.connect('Owner', room='*strm_owner')
+        target = await self.connect('Target', room='*strm_owner')
+        await self.command(owner, 'ban target')
+        message = await owner.wait_for(Outgoing.MESSAGE)
+        self.assertIn('Target o/', message.utf())
+        self.assertNotEqual(self.room_of('Target').name, '*strm_owner')
+        await target.send(Incoming.JOIN_ROOM, join_body('*strm_owner'))
+        await target.settle()
+        self.assertNotEqual(self.room_of('Target').name, '*strm_owner')
+
+    async def test_vote_ban_needs_eight_votes(self):
+        await self.connect('Target', room='room')
+        voters = [await self.connect(f'Voter{i}', room='room') for i in range(8)]
+        for voter in voters[:7]:
+            await self.command(voter, 'ban target')
+        self.assertEqual(self.room_of('Target').name, 'room')
+        await self.command(voters[7], 'ban target')
+        self.assertNotEqual(self.room_of('Target').name, 'room')
+
+    async def test_sync(self):
+        owner = await self.connect('Owner', room='*strm_owner')
+        await self.connect('Other', room='*strm_owner')
+        await self.command(owner, 'sy other')
+        other_id = self.world.find_player('Other').id
+        self.assertIs(self.room_of('Owner').sync_player, self.world.find_player('Other'))
+        legacy = [PacketReader(p[2:]).utf() for p in owner.received if (p[0], p[1]) == Outgoing.LEGACY]
+        self.assertIn(f'\x08\x15\x01{other_id}', legacy)
+        owner.received.clear()
+        await self.command(owner, 'sy?')
+        reply = await owner.wait_for(Outgoing.TRANSLATED_MESSAGE)
+        reply.bool()
+        self.assertEqual(reply.utf(), '$SyncEnCours')
+        self.assertIn('Other', (await owner.wait_for(Outgoing.MESSAGE)).utf())
+
+    async def test_game_mode_rooms(self):
+        player = await self.connect('Mouse')
+        await self.command(player, 'racing')
+        self.assertEqual(self.room_of('Mouse').name, 'racing1')
+
+
+if __name__ == '__main__':
+    unittest.main()
