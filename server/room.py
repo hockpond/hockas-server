@@ -39,6 +39,7 @@ class Room:
         self.ban_votes: Dict[str, Set[str]] = {}
         self.banned_until: Dict[str, float] = {}
         self.round_started_at = time.monotonic()
+        self.round_ends_at = self.round_started_at + ROUND_SECONDS
         self.finished_count = 0
         self.round_over = asyncio.Event()
         self.funcorp = FunCorp(self)
@@ -73,12 +74,23 @@ class Room:
             if countdown:
                 await asyncio.sleep(COUNTDOWN_SECONDS)
                 self.broadcast(Packet(Outgoing.START_ROUND).bool(False))
-            try:
-                await asyncio.wait_for(self.round_over.wait(), ROUND_SECONDS)
-            except asyncio.TimeoutError:
-                pass
+            await self.wait_for_round_end()
             countdown = self.forced_next_map is None
         self.world.rooms.pop(self.name, None)
+
+    async def wait_for_round_end(self) -> None:
+        while not self.round_over.is_set():
+            remaining = self.round_ends_at - time.monotonic()
+            if remaining <= 0:
+                return
+            try:
+                await asyncio.wait_for(self.round_over.wait(), min(remaining, 1))
+            except asyncio.TimeoutError:
+                pass
+
+    def set_round_time(self, seconds: int) -> None:
+        self.round_ends_at = time.monotonic() + seconds
+        self.broadcast(Packet(Outgoing.ROUND_TIME).short(seconds))
 
     def start_round(self, countdown: bool) -> None:
         self.round_code = (self.round_code + 1) % 128
@@ -90,6 +102,7 @@ class Room:
             self.map_code = random.choice(VANILLA_MAPS)
         self.forced_next_map = self.queued_map = None
         self.round_started_at = time.monotonic() + countdown * COUNTDOWN_SECONDS
+        self.round_ends_at = self.round_started_at + ROUND_SECONDS
         self.finished_count = 0
         self.round_over.clear()
         for player in self.players:
@@ -125,7 +138,7 @@ class Room:
         self.round_over.set()
 
     def send_round_state(self, player: Player, countdown: bool = False) -> None:
-        seconds_left = max(1, int(ROUND_SECONDS - (time.monotonic() - self.round_started_at)))
+        seconds_left = max(1, int(self.round_ends_at - time.monotonic()))
         player.send(Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
                     .int(0)            # map XML length: 0 = vanilla map built into the client
                     .utf('')           # map author
