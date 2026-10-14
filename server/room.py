@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import time
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
@@ -16,6 +17,10 @@ if TYPE_CHECKING:
 ROUND_SECONDS = 120
 COUNTDOWN_SECONDS = 3
 VANILLA_MAPS = range(0, 211)
+OFFICIAL_ROOM = re.compile(r'(vanilla|survivor|racing|bootcamp|defilante|music|village)?\d+', re.I)
+BAN_VOTES = 8
+BAN_SECONDS = 3600
+SNOW_SECONDS = 60
 
 
 class Room:
@@ -25,10 +30,32 @@ class Room:
         self.round_code = 0
         self.map_code = 0
         self.forced_next_map: Optional[int] = None
+        self.queued_map: Optional[int] = None
+        self.next_shaman: Optional[str] = None
+        self.sync_player: Optional[Player] = None
+        self.password = ''
+        self.creator: Optional[str] = None
+        self.ban_votes: Dict[str, Set[str]] = {}
+        self.banned_until: Dict[str, float] = {}
         self.round_started_at = time.monotonic()
         self.finished_count = 0
         self.round_over = asyncio.Event()
         self.round_task = asyncio.create_task(self.run_rounds())
+
+    @property
+    def is_official(self) -> bool:
+        return OFFICIAL_ROOM.fullmatch(self.name.lstrip('*')) is not None
+
+    def owner_name(self) -> Optional[str]:
+        match = re.fullmatch(r'\*?strm_(.+)', self.name, re.I)
+        return match[1].lower() if match else None
+
+    def is_banned(self, name: str) -> bool:
+        return self.banned_until.get(name.lower(), 0) > time.monotonic()
+
+    def ban(self, name: str) -> None:
+        self.banned_until[name.lower()] = time.monotonic() + BAN_SECONDS
+        self.ban_votes.pop(name.lower(), None)
 
     def broadcast(self, packet: Packet, except_player: Optional[Player] = None) -> None:
         for player in self.players:
@@ -53,17 +80,42 @@ class Room:
 
     def start_round(self, countdown: bool) -> None:
         self.round_code = (self.round_code + 1) % 128
-        self.map_code = self.forced_next_map if self.forced_next_map is not None else random.choice(VANILLA_MAPS)
-        self.forced_next_map = None
+        if self.forced_next_map is not None:
+            self.map_code = self.forced_next_map
+        elif self.queued_map is not None:
+            self.map_code = self.queued_map
+        else:
+            self.map_code = random.choice(VANILLA_MAPS)
+        self.forced_next_map = self.queued_map = None
         self.round_started_at = time.monotonic() + countdown * COUNTDOWN_SECONDS
         self.finished_count = 0
         self.round_over.clear()
         for player in self.players:
             player.reset_round_state()
-        if len(self.players) > 1:
+        chosen = next((p for p in self.players if p.name.lower() == (self.next_shaman or '').lower()), None)
+        self.next_shaman = None
+        if chosen:
+            chosen.is_shaman = True
+        elif len(self.players) > 1:
             max(self.players, key=lambda p: (p.score, random.random())).is_shaman = True
+        if self.sync_player not in self.players:
+            self.sync_player = self.players[0] if self.players else None
         for player in self.players:
             self.send_round_state(player, countdown)
+        self.send_sync()
+
+    def set_sync(self, player: Player) -> None:
+        self.sync_player = player
+        self.send_sync()
+
+    def send_sync(self) -> None:
+        if self.sync_player:
+            self.broadcast(legacy_packet(Outgoing.LEGACY_SYNC, self.sync_player.id))
+
+    async def snow(self) -> None:
+        self.broadcast(Packet(Outgoing.SNOW).byte(1).short(10))
+        await asyncio.sleep(SNOW_SECONDS)
+        self.broadcast(Packet(Outgoing.SNOW).byte(0).short(0))
 
     def skip_to_map(self, map_code: int) -> None:
         self.forced_next_map = map_code
@@ -85,6 +137,8 @@ class Room:
         player.send(Packet(Outgoing.START_ROUND).bool(countdown))
 
     def add_player(self, player: Player) -> None:
+        if self.creator is None:
+            self.creator = player.name.lower()
         self.players.append(player)
         player.room = self
         player.reset_round_state()
@@ -100,6 +154,9 @@ class Room:
 
     def remove_player(self, player: Player) -> None:
         self.players.remove(player)
+        if self.sync_player is player:
+            self.sync_player = self.players[0] if self.players else None
+            self.send_sync()
         self.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_LEFT, player.id))
         self.end_round_if_everyone_done()
 

@@ -82,6 +82,10 @@ class Outgoing:
     LEGACY_PLAYER_DIED = (8, 5)
     LEGACY_PLAYER_LEFT = (8, 7)
     LEGACY_TITLE_UNLOCKED = (8, 14)
+    LEGACY_SYNC = (8, 21)
+
+    ROOM_PASSWORD = (5, 39)
+    SNOW = (5, 23)
 
     TRIBULLE = (60, 1)
 
