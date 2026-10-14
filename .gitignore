@@ -1,4 +1,4 @@
 server/accounts.db
 __pycache__/
 .DS_Store
-maps/
+maps/*.backup.json
