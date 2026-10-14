@@ -89,6 +89,10 @@ class ExtractMapsTest(unittest.TestCase):
         frames = [ethernet_tcp((start + 50) % (1 << 32), stream[50:]), ethernet_tcp(start, stream[:50])]
         self.assertEqual(sorted(extract_maps.extract(self.capture(pcapng(frames)))), [5])
 
+    def test_pktmon_raw_ip_labelled_as_ethernet(self):
+        frames = [ethernet_tcp(1, new_map(42, XML, 'A', 0))[14:]]
+        self.assertEqual(sorted(extract_maps.extract(self.capture(pcapng(frames)))), [42])
+
     def test_not_a_capture(self):
         with self.assertRaises(ValueError):
             extract_maps.extract(self.capture(b'hello world'))

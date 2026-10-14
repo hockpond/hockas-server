@@ -67,7 +67,15 @@ def pcap_frames(data: bytes) -> Iterator[Tuple[int, bytes]]:
         raise ValueError('not a pcap or pcapng file')
 
 
+def looks_like_ip(frame: bytes) -> bool:
+    if len(frame) >= 20 and frame[0] >> 4 == 4:
+        return struct.unpack('>H', frame[2:4])[0] == len(frame)
+    return len(frame) >= 40 and frame[0] >> 4 == 6 and struct.unpack('>H', frame[4:6])[0] + 40 == len(frame)
+
+
 def ip_packet(link_type: int, frame: bytes) -> bytes:
+    if link_type == 1 and looks_like_ip(frame):
+        return frame  # pktmon labels raw IP packets as Ethernet
     if link_type == 1:
         ether_type, offset = struct.unpack('>H', frame[12:14])[0], 14
         while ether_type in (0x8100, 0x88A8):
