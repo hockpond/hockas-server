@@ -81,12 +81,12 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         owner = await self.connect('Owner', room='*strm_owner', roles=[Role.MODERATOR])
         await self.connect('Other', room='*strm_owner')
         room = self.room_of('Owner')
-        await self.command(owner, 'npp 12')
+        await self.command(owner, 'npp 999')
         await self.command(owner, 'ch other')
-        self.assertNotEqual(room.map_code, 12)
+        self.assertNotEqual(room.map_code, 999)
         room.round_over.set()
         await owner.settle()
-        self.assertEqual(room.map_code, 12)
+        self.assertEqual(room.map_code, 999)
         self.assertTrue(self.world.find_player('Other').is_shaman)
 
     async def test_room_password(self):

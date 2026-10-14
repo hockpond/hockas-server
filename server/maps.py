@@ -10,8 +10,36 @@ from typing import Dict, List, Optional
 
 DEFAULT_PATH = os.environ.get('TFM_MAPS') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                                           'maps')
+VANILLA = -1
 RACING_CATEGORIES = frozenset({17, 27, 37, 38})
 RACING = 17
+BOOTCAMP_CATEGORIES = frozenset({3, 13})
+SURVIVOR_CATEGORIES = frozenset({10, 11, 24})
+NO_SHAMAN = frozenset({3, 7, 11, 13, 18}) | RACING_CATEGORIES
+DUAL_SHAMAN = frozenset({8, 24})
+# map rotations from the Transformice wiki (Map, Normal and game mode pages); a slot lists the categories it takes
+ROTATIONS = {
+    'normal': ((0, 1), (VANILLA,), (4,), (9,), (5,), (0, 1), (VANILLA,), (8,), (6,), (7,), (66,)),
+    'vanilla': ((VANILLA,),),
+    'racing': (tuple(RACING_CATEGORIES),),
+    'bootcamp': (tuple(BOOTCAMP_CATEGORIES),),
+    'survivor': (tuple(SURVIVOR_CATEGORIES),),
+    'defilante': ((18,),),
+}
+
+
+def shamans(category: int) -> int:
+    return 0 if category in NO_SHAMAN else 2 if category in DUAL_SHAMAN else 1
+
+
+def round_seconds(category: int) -> int:
+    if category in RACING_CATEGORIES:
+        return 60
+    if category in BOOTCAMP_CATEGORIES:
+        return 360
+    if category in SURVIVOR_CATEGORIES:
+        return 90
+    return 120
 MAP_FILE = re.compile(r'@(\d+)\.xml')
 
 
@@ -59,3 +87,6 @@ class Maps:
 
     def racing(self) -> List[CustomMap]:
         return [custom for custom in self.by_code.values() if custom.is_racing]
+
+    def in_categories(self, categories) -> List[CustomMap]:
+        return [custom for custom in self.by_code.values() if custom.category in categories]

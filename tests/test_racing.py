@@ -11,7 +11,9 @@ from catalog import Catalog
 from maps import CustomMap, Maps
 from opcodes import Incoming, Outgoing
 from protocol import PacketReader
-from room import HURRY_SECONDS, RACING_ROUND_SECONDS, RACING_ROUNDS
+from room import HURRY_SECONDS, RACING_ROUNDS
+
+RACING_ROUND_SECONDS = 60
 from server import start
 from world import World
 
