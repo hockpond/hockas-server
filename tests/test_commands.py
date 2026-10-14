@@ -148,6 +148,17 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.utf(), '$SyncEnCours')
         self.assertIn('Other', (await owner.wait_for(Outgoing.MESSAGE)).utf())
 
+    async def test_profile_carries_the_staff_role_for_the_name_colour(self):
+        self.accounts.create('Offline', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Offline', [Role.FUNCORP, Role.MAPCREW])
+        viewer = await self.connect('Viewer')
+        await self.connect('Admin', roles=[Role.MODERATOR, Role.ADMIN])
+        for name, role in (('Admin', Role.ADMIN), ('Offline', Role.MAPCREW), ('Viewer', 0)):
+            await self.command(viewer, f'profil {name}')
+            profile = await viewer.wait_for(Outgoing.PROFILE)
+            profile.utf(), profile.int(), profile.int()
+            self.assertEqual(profile.byte(), role, name)
+
     async def test_commands_confirm_in_chat(self):
         modo = await self.connect('Modo', room='mine', roles=[Role.MODERATOR])
         other = await self.connect('Other', room='mine')

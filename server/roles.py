@@ -11,5 +11,12 @@ class Role(IntEnum):
     FASHION_SQUAD = 15
 
 
+PROFILE_COLOR_ORDER = (Role.ADMIN, Role.MODERATOR, Role.MAPCREW, Role.FUNCORP)
+
+
+def profile_role(roles) -> int:
+    return next((role for role in PROFILE_COLOR_ORDER if role in roles), 0)
+
+
 def parse_role(name: str) -> Role:
     return Role[name.upper().replace('-', '_')]
