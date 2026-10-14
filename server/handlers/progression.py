@@ -7,6 +7,7 @@ import progress
 from dispatch import handles
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader, legacy_packet
+from roles import profile_role
 
 if TYPE_CHECKING:
     from player import Player
@@ -61,7 +62,8 @@ def send_profile(player: Player, name: str) -> None:
     badges = online.inventory.badges(player.world.catalog.fur_badges) if online else account.items.get('badges', [])
     banner = online.inventory.banner if online else account.items.get('banner', 0)
     gender = online.gender if online else account.gender
-    p = Packet(Outgoing.PROFILE).utf(account.name).int(0).int(account.created).byte(0).byte(gender).utf('').utf('')
+    role = profile_role(online.roles if online else account.roles)
+    p = Packet(Outgoing.PROFILE).utf(account.name).int(0).int(account.created).byte(role).byte(gender).utf('').utf('')
     for stat in (0, 0, account.firsts, account.cheese, 0, 0, 0, 0, 0, 0):  # ProfileWindow.showPlayerProfile order
         p.int(stat)
     p.short(account.title).short(len(titles))
