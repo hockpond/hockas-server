@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Optional, Tuple
 
 from handlers.commands import command, vote_ban
 from handlers.login import DEFAULT_ROOM
-from messages import send_message, send_translated
+from messages import broadcast_translated, send_message, send_translated
 from opcodes import Outgoing
-from protocol import Packet, legacy_packet
+from protocol import legacy_packet
 from roles import Role
 
 if TYPE_CHECKING:
@@ -33,10 +33,7 @@ def account_name(player: Player, name: str) -> Optional[str]:
 
 def translated_to_room(player: Player, key: str, *args: object) -> None:
     if player.room:
-        packet = Packet(Outgoing.TRANSLATED_MESSAGE).bool(False).utf('$' + key).byte(len(args))
-        for arg in args:
-            packet.utf(str(arg))
-        player.room.broadcast(packet)
+        broadcast_translated(player.room, key, *args)
 
 
 def ban(player: Player, name: str, hours: Optional[int], reason: str) -> None:
