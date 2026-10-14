@@ -152,8 +152,12 @@ def on_add_fashion_sale(player: Player, packet: PacketReader) -> None:
 def on_remove_fashion_sale(player: Player, packet: PacketReader) -> None:
     sale_id = packet.int()
     if is_fashion_squad(player):
-        if player.world.fashion.remove_sale(sale_id):
-            send_message(player, f'<J>Sale {sale_id} removed.')
+        sale = player.world.fashion.remove_sale(sale_id)
+        if sale:
+            if sale.status == LIVE:
+                for online in player.world.players():
+                    online.send(promotion(sale, False))
+            send_message(player, f'<J>Sale <V>{sale.label}</V> removed.')
         send_sales_window(player)
 
 

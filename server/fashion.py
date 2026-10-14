@@ -111,8 +111,7 @@ class Fashion:
 
     def remove_outfit(self, outfit_id: int) -> bool:
         with self._connect() as conn:
-            return conn.execute('DELETE FROM fashion_outfits WHERE id = ? AND starts > ?',
-                                (outfit_id, int(time.time()))).rowcount > 0
+            return conn.execute('DELETE FROM fashion_outfits WHERE id = ?', (outfit_id,)).rowcount > 0
 
     def sales(self) -> List[Sale]:
         with self._connect() as conn:
@@ -132,10 +131,12 @@ class Fashion:
                                    ' VALUES (?, ?, ?, ?, ?)', (clothing, item_id, starts, ends, percent)).lastrowid
         return Sale(sale_id, clothing, item_id, starts, ends, percent)
 
-    def remove_sale(self, sale_id: int) -> bool:
-        with self._connect() as conn:
-            return conn.execute('DELETE FROM fashion_sales WHERE id = ? AND starts > ?',
-                                (sale_id, int(time.time()))).rowcount > 0
+    def remove_sale(self, sale_id: int) -> Optional[Sale]:
+        sale = self.sale(sale_id)
+        if sale:
+            with self._connect() as conn:
+                conn.execute('DELETE FROM fashion_sales WHERE id = ?', (sale_id,))
+        return sale
 
     def discount(self, clothing: bool, item_id: int) -> int:
         return max((sale.percent for sale in self.active_sales()
