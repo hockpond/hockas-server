@@ -1,2 +1,2 @@
 """Importing this package registers every packet handler with dispatch.ROUTES."""
-from handlers import commands, gameplay, login, progression, shop  # noqa: F401
+from handlers import commands, gameplay, login, progression, shop, tribulle  # noqa: F401

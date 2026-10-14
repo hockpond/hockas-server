@@ -16,7 +16,7 @@ from inventory import STARTING_CHEESE, STARTING_FRAISE
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 PBKDF2_ROUNDS = 200_000
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
-                 'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'"}
+                 'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0}
 
 
 class NameTaken(Exception):
@@ -39,6 +39,7 @@ class Account:
     shop_fraise: int
     items: dict
     skills: Dict[int, int]
+    gender: int
 
 
 def stretch(client_hash: str, salt: bytes) -> bytes:
@@ -94,11 +95,11 @@ class AccountStore:
     def get(self, name: str) -> Optional[Account]:
         with self._connect() as conn:
             row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, shop_items,'
-                               ' skills FROM accounts WHERE name = ?', (name,)).fetchone()
+                               ' skills, gender FROM accounts WHERE name = ?', (name,)).fetchone()
         if not row:
             return None
         skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
-        return Account(*row[:8], items=json.loads(row[8]), skills=skills)
+        return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10])
 
     def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
         """Adds to the totals and returns the new (cheese, firsts, xp)."""
@@ -119,3 +120,7 @@ class AccountStore:
     def set_title(self, name: str, title: int) -> None:
         with self._connect() as conn:
             conn.execute('UPDATE accounts SET title = ? WHERE name = ?', (title, name))
+
+    def set_gender(self, name: str, gender: int) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET gender = ? WHERE name = ?', (gender, name))

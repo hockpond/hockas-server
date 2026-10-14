@@ -29,6 +29,7 @@ class Player:
         self.room: Optional[Room] = None
         self.score = 0
         self.title = 0
+        self.gender = 0
         self.xp = 0
         self.skills: Dict[int, int] = {}
         self.inventory = Inventory()
@@ -69,7 +70,7 @@ class Player:
                      .byte(int(not self.is_playing)).short(self.score).byte(int(self.has_cheese))
                      .short(self.title)
                      .byte(1)                        # title stars
-                     .byte(0)                        # gender
+                     .byte(self.gender)
                      .utf('')                        # avatar
                      .utf(self.inventory.look_string())
                      .bool(False)
