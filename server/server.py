@@ -12,6 +12,7 @@ import logging
 import signal
 import ssl
 import sys
+import time
 from typing import Optional
 
 import handlers  # noqa: F401  (registers the packet handlers)
@@ -25,6 +26,17 @@ from world import World
 log = logging.getLogger(__name__)
 
 HOST, PORT = '127.0.0.1', 11801
+
+
+def setup_logging(debug_packets: bool = False) -> None:
+    handler = logging.StreamHandler(sys.stdout)
+    formatter = logging.Formatter('%(asctime)s %(levelname)s %(name)s %(message)s', '%Y-%m-%dT%H:%M:%SZ')
+    formatter.converter = time.gmtime
+    handler.setFormatter(formatter)
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
+    if debug_packets:
+        logging.getLogger('player').setLevel(logging.DEBUG)
+        logging.getLogger('social').setLevel(logging.DEBUG)
 
 
 async def start(world: World, host: str = HOST, port: int = PORT,
@@ -60,12 +72,14 @@ def main(argv=None) -> None:
     parser.add_argument('--tls-cert', help='PEM certificate chain (tools/certs.py renew); reloaded when it changes')
     parser.add_argument('--tls-key', help='PEM private key of --tls-cert')
     parser.add_argument('--plaintext', action='store_true', help='allow plaintext on a non-loopback --host')
+    parser.add_argument('--debug-packets', action='store_true',
+                        help='log every packet of logged-in players (includes chat text: local debugging only)')
     args = parser.parse_args(argv)
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error('--tls-cert and --tls-key go together')
     if not args.tls_cert and not is_loopback(args.host) and not args.plaintext:
         parser.error(f'refusing plaintext on {args.host}: pass --tls-cert/--tls-key (or --plaintext)')
-    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)
+    setup_logging(args.debug_packets)
     tls = ServerTLS(args.tls_cert, args.tls_key) if args.tls_cert else None
     asyncio.run(serve(World(Accounts(args.db), Catalog.load(), Maps.load(args.db)), args.host, args.port, tls))
 

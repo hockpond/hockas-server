@@ -25,6 +25,7 @@ GUEST_PREFIX = '*'
 GUEST_NAME = GUEST_PREFIX + 'Souris'
 SHAMAN_COLOR = 0x95D9D6
 NO_NAME_COLOR = -1  # 0 would paint the name black
+LOG_BUDGET = 5  # error lines one connection may cause, so a client can't flood the log
 
 
 class Player:
@@ -52,6 +53,8 @@ class Player:
         peer = writer.get_extra_info('peername')
         self.ip: str = peer[0] if peer else ''
         self.logged_in = False
+        self.log_budget = LOG_BUDGET
+        self.refusal_logged = False
         self.checking_password = False
         self.password_task: Optional[asyncio.Task] = None
         self.xp = 0
@@ -149,8 +152,8 @@ class Player:
 
     def handle(self, data: bytes) -> None:
         code = (data[0], data[1])
-        if code not in Incoming.UNLOGGED:
-            log.info('<- %s %d,%d %s', self.name, code[0], code[1], data[2:50].hex())
+        if self.logged_in and code not in Incoming.UNLOGGED and log.isEnabledFor(logging.DEBUG):
+            log.debug('<- %s %d,%d %s', self.name, code[0], code[1], data[2:50].hex())
         route = ROUTES.get(code)
         if not route:
             return
@@ -159,4 +162,11 @@ class Player:
             if route.saves_inventory:
                 self.save_inventory()
         except Exception:
-            log.exception('   %s failed', route.handler.__name__)
+            if self.may_log():
+                log.exception('   %s failed for %s', route.handler.__name__, self.name)
+
+    def may_log(self) -> bool:
+        self.log_budget -= 1
+        if self.log_budget == 0:
+            log.warning('   %s (%s): further errors from this connection are not logged', self.name, self.ip)
+        return self.log_budget > 0
