@@ -28,6 +28,21 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
 
+## Docker
+
+`compose.yaml` runs this server and the asset server (`../tfm-assets`) as containers, on 127.0.0.1 only:
+
+```sh
+docker compose up -d --build --wait   # or from tfm-client: ./run.sh --docker
+docker compose logs -f game
+docker compose down
+```
+
+The game container uses `server/accounts.db` (bind-mounted on `/data`), so accounts and maps are the same as without
+Docker. Images run as a non-root user on a read-only filesystem with a healthcheck; `docker build --target test
+--build-context assets=../tfm-assets/assets .` runs the tests inside the image. `TFM_ASSETS` points compose at another
+tfm-assets checkout.
+
 ## Extracting maps
 
 `tools/extract_maps.py` pulls map XML out of a network capture of your own official-game connection: every new-map packet (`5,2`) carries the map's zlib-compressed XML, author and category.
