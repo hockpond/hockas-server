@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Dict, Iterator, Optional, Set
 from catalog import Catalog
 from room import Room
 from accounts import Accounts
+from fashion import Fashion
 from social import Channels
 
 if TYPE_CHECKING:
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 class World:
     def __init__(self, accounts: Accounts, catalog: Catalog):
         self.accounts, self.catalog = accounts, catalog
+        self.fashion = Fashion(accounts.path)
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
         self.stopped = asyncio.Event()

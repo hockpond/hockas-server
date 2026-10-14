@@ -1,13 +1,17 @@
 """Shop packets: catalog and wardrobe sync, buying, equipping, colours, shaman skins, banners."""
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 from catalog import BANNER_PRICE
+from fashion import LIVE, PAST, Sale, discounted
 from dispatch import handles
 from inventory import DEFAULT_FUR_COLOR
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader
+
+ENDED_SALES_SENT_FOR = 7 * 24 * 3600
 
 if TYPE_CHECKING:
     from player import Player
@@ -26,7 +30,10 @@ def send_shop(player: Player) -> None:
     for item in catalog.clothing.values():
         p.short(item.category).short(item.index).byte(item.color_slots).bool(False).byte(0)
         p.int(item.cheese_price).int(item.fraise_price).bool(False)
-    p.byte(0)   # ready-made outfits
+    outfits = player.world.fashion.shop_outfits()
+    p.byte(len(outfits))
+    for outfit in outfits:
+        p.short(outfit.id).utf(outfit.look).byte(outfit.background)
     p.short(0)  # saved outfits
     p.short(len(inventory.shaman_items))
     for item_id, colors in inventory.shaman_items.items():
@@ -77,6 +84,22 @@ def send_fur_preload(player: Player) -> None:
     player.send(p)
 
 
+def fraise_price(player: Player, clothing: bool, item_id: int, price: int) -> int:
+    return discounted(price, player.world.fashion.discount(clothing, item_id))
+
+
+def promotion(sale: Sale, active: bool) -> Packet:
+    return (Packet(Outgoing.SHOP_PROMOTION).bool(True).bool(sale.clothing).int(sale.item_id).bool(active)
+            .int(sale.ends).byte(sale.percent))
+
+
+def send_promotions(player: Player) -> None:
+    """Live sales, plus recently ended ones so the client drops their banner."""
+    for sale in player.world.fashion.sales():
+        if sale.status != PAST or sale.ends > time.time() - ENDED_SALES_SENT_FOR:
+            player.send(promotion(sale, sale.status == LIVE))
+
+
 def pay(player: Player, use_strawberries: bool, cheese_price: int, fraise_price: int) -> bool:
     inventory = player.inventory
     if not inventory.pay(use_strawberries, cheese_price, fraise_price):
@@ -87,6 +110,7 @@ def pay(player: Player, use_strawberries: bool, cheese_price: int, fraise_price:
 
 @handles(Incoming.OPEN_SHOP, saves_inventory=True)
 def on_open_shop(player: Player, packet: PacketReader) -> None:
+    send_promotions(player)
     send_shop(player)
 
 
@@ -94,8 +118,8 @@ def on_open_shop(player: Player, packet: PacketReader) -> None:
 def on_buy_clothing(player: Player, packet: PacketReader) -> None:
     item_id, use_strawberries = packet.int(), packet.byte() == 1
     item = player.world.catalog.clothing.get(item_id)
-    if not item or item_id in player.inventory.clothing or not pay(player, use_strawberries, item.cheese_price,
-                                                                  item.fraise_price):
+    if not item or item_id in player.inventory.clothing or not pay(
+            player, use_strawberries, item.cheese_price, fraise_price(player, True, item_id, item.fraise_price)):
         return
     # Refresh first (it re-shows the grid but rebuilds the preview mouse), then mark owned:
     # ShopWindow.markItemOwned plays the "holding up the item" animation only for a not-yet-owned item.
@@ -141,8 +165,8 @@ def on_unlock_clothing_colors(player: Player, packet: PacketReader) -> None:
 def on_buy_shaman_item(player: Player, packet: PacketReader) -> None:
     item_id, use_strawberries = packet.short(), packet.byte() == 1
     item = player.world.catalog.shaman.get(item_id)
-    if item and item_id not in player.inventory.shaman_items and pay(player, use_strawberries, item.cheese_price,
-                                                                     item.fraise_price):
+    if item and item_id not in player.inventory.shaman_items and pay(
+            player, use_strawberries, item.cheese_price, fraise_price(player, False, item_id, item.fraise_price)):
         player.inventory.shaman_items[item_id] = None
         send_shop(player)
 
