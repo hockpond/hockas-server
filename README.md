@@ -28,6 +28,20 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
 
+## Security
+
+- Passwords: the client sends a salted SHA-256; the server stores PBKDF2-HMAC-SHA256 (600k rounds, per-account salt)
+  of it. Older 200k hashes are upgraded at their next login. Checks run in a worker thread (2 at a time) so they never
+  stall the game.
+- Failed logins: 5 per account in 15 min lock it for 1 min, doubling up to 1 h; 20 per public IP block that IP for
+  15 min. The client only ever sees "invalid login or password". Sign-ups: 3 per public IP per hour.
+- Connections: 10 per public IP, 1 MiB max frame, closed after 10 min without logging in.
+- Per-IP limits only count public addresses: behind Docker Desktop or NAT every client arrives from the same private
+  gateway address, and blocking it would lock everyone out. Per-account limits always apply.
+- Audit log: one JSON line per security event (`login_failed`, `account_locked`, `ip_blocked`, `login_succeeded`,
+  `signup`, `roles_changed`, ...) on the `security` logger, mixed into the server log. Passwords and hashes never
+  appear in it.
+
 ## Docker
 
 `compose.yaml` runs this server and the asset server (`../tfm-assets`) as containers, on 127.0.0.1 only:

@@ -16,11 +16,13 @@ from nicknames import base_name, random_tag, tagged
 from progress import STAT_COLUMNS
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
-PBKDF2_ROUNDS = 200_000
+# OWASP 2023 for PBKDF2-HMAC-SHA256; older hashes are upgraded at their next login
+PBKDF2_ROUNDS = 600_000
+LEGACY_PBKDF2_ROUNDS = 200_000
 LISTS = ('friends', 'ignores')
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
                  'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
-                 'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0,
+                 'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0, 'pbkdf2_rounds': LEGACY_PBKDF2_ROUNDS,
                  **{column: 0 for column in STAT_COLUMNS}}
 
 
@@ -79,9 +81,9 @@ class ContactInfo:
     last_seen: int
 
 
-def stretch(client_hash: str, salt: bytes) -> bytes:
+def stretch(client_hash: str, salt: bytes, rounds: Optional[int] = None) -> bytes:
     """The client sends a salted SHA-256 (PasswordHasher), which is password-equivalent: never store it as is."""
-    return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, PBKDF2_ROUNDS)
+    return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, rounds or PBKDF2_ROUNDS)
 
 
 class Accounts:
@@ -131,20 +133,28 @@ class Accounts:
             if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
                 raise EmailTaken(email)
             # explicit: older databases keep the previous starting balances as column defaults
-            conn.execute('INSERT INTO accounts (name, email, salt, password, created, shop_cheese, shop_fraise, tag)'
-                         ' VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (name, email or None, salt, stretch(client_hash, salt),
-                                                             int(time.time()), STARTING_CHEESE, STARTING_FRAISE,
-                                                             random_tag()))
+            conn.execute('INSERT INTO accounts (name, email, salt, password, created, shop_cheese, shop_fraise, tag,'
+                         ' pbkdf2_rounds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                         (name, email or None, salt, stretch(client_hash, salt), int(time.time()), STARTING_CHEESE,
+                          STARTING_FRAISE, random_tag(), PBKDF2_ROUNDS))
 
     def authenticate(self, login: str, client_hash: str) -> Optional[str]:
         """Account name when `login` (name or email) and the password match."""
         login = base_name(login)
         with self._connect() as conn:
-            row = conn.execute('SELECT name, salt, password FROM accounts WHERE name = ? OR email = ?',
+            row = conn.execute('SELECT name, salt, password, pbkdf2_rounds FROM accounts WHERE name = ? OR email = ?',
                                (login, login)).fetchone()
-        if row and hmac.compare_digest(stretch(client_hash, row[1]), row[2]):
-            return row[0]
-        return None
+        if not row:
+            stretch(client_hash, b'\0' * 16)  # same cost as a real check, so timing doesn't reveal unknown names
+            return None
+        name, salt, stored, rounds = row
+        if not hmac.compare_digest(stretch(client_hash, salt, rounds), stored):
+            return None
+        if rounds < PBKDF2_ROUNDS:
+            with self._connect() as conn:
+                conn.execute('UPDATE accounts SET password = ?, pbkdf2_rounds = ? WHERE name = ?',
+                             (stretch(client_hash, salt), PBKDF2_ROUNDS, name))
+        return name
 
     def get(self, name: str) -> Optional[Account]:
         name = base_name(name)

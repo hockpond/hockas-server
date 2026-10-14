@@ -9,6 +9,7 @@ from messages import send_message
 from opcodes import Outgoing
 from protocol import Packet
 from roles import Role, parse_role
+from security import audit
 from nicknames import name_key
 
 if TYPE_CHECKING:
@@ -101,6 +102,7 @@ def set_roles(player: Player, argument: str) -> None:
     except KeyError as error:
         return send_message(player, f'<R>Unknown role {error.args[0].lower()}.')
     player.world.accounts.set_roles(account.name, [int(role) for role in roles])
+    audit('roles_changed', account=account.name, by=player.name, roles=[role.name.lower() for role in roles])
     target = player.world.find_player(account.name)
     if target:
         target.roles = [int(role) for role in roles]

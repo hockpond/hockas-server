@@ -1,8 +1,10 @@
 """Connection setup, login (account or guest), captcha and account creation."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+import sqlite3
 import time
 from typing import TYPE_CHECKING
 
@@ -19,6 +21,8 @@ from player import GUEST_NAME, GUEST_PREFIX
 from protocol import Packet, PacketReader, legacy_packet
 from accounts import EmailTaken, NameTaken
 import social
+from nicknames import base_name
+from security import audit
 
 if TYPE_CHECKING:
     from player import Player
@@ -52,6 +56,7 @@ def send_login_result(player: Player, result: int, info: str = '') -> None:
 
 
 def finish_login(player: Player, name: str, registered: bool, room: str) -> None:
+    player.logged_in = True
     player.name = name
     if registered:
         account = player.world.accounts.get(name)
@@ -110,9 +115,27 @@ def on_client_error(player: Player, packet: PacketReader) -> None:
     log.info('   client error after %d,%d: %s', data[0], data[1], data[data.find(b'__'):].decode('utf8', 'replace'))
 
 
+async def hash_in_thread(player: Player, function, *args):
+    # PBKDF2 takes ~0.25 s: on the event loop every failed login would freeze all rooms
+    async with player.world.password_checks:
+        return await asyncio.to_thread(function, *args)
+
+
+def run_password_check(player: Player, check) -> None:
+    async def run() -> None:
+        try:
+            await check
+        except Exception:
+            log.exception('   password check failed')
+        finally:
+            player.checking_password = False
+    player.checking_password = True
+    player.password_task = asyncio.create_task(run())
+
+
 @handles(Incoming.LOGIN)
 def on_login(player: Player, packet: PacketReader) -> None:
-    if player.room:
+    if player.room or player.checking_password:
         return
     login = packet.block()
     requested_name = login.utf()
@@ -122,19 +145,34 @@ def on_login(player: Player, packet: PacketReader) -> None:
     room = login.utf() or DEFAULT_ROOM
     if not client_hash:
         return finish_login(player, guest_name(requested_name, player.world.online_names()), False, room)
-    name = player.world.accounts.authenticate(requested_name.strip(), client_hash)
+    throttle, account = player.world.throttle, base_name(requested_name.strip())[:MAX_EMAIL]
+    refusal = throttle.login_refusal(player.ip, account)
+    if refusal:
+        audit('login_refused', account=account, ip=player.ip, reason=refusal)
+        return send_login_result(player, LoginResult.WRONG_LOGIN)
+    run_password_check(player, log_in(player, account, client_hash, room))
+
+
+async def log_in(player: Player, account: str, client_hash: str, room: str) -> None:
+    throttle = player.world.throttle
+    name = await hash_in_thread(player, player.world.accounts.authenticate, account, client_hash)
+    if player.writer.is_closing():
+        return
     if not name:
-        log.info('   login failed: %s', requested_name)
-        send_login_result(player, LoginResult.WRONG_LOGIN)
-    elif player.world.is_online(name):
+        throttle.login_failed(player.ip, account)
+        audit('login_failed', account=account, ip=player.ip)
+        return send_login_result(player, LoginResult.WRONG_LOGIN)
+    throttle.login_succeeded(account)
+    if player.world.is_online(name):
         send_login_result(player, LoginResult.ALREADY_CONNECTED)
     elif ban := player.world.accounts.active_sanction(name, 'ban'):
-        log.info('   banned: %s', name)
+        audit('login_banned', account=name, ip=player.ip)
         seconds = ban.seconds_left()
         fields = (ban.reason,) if seconds is None else (seconds * 1000, ban.reason)
         player.send(legacy_packet(Outgoing.LEGACY_BANNED_AT_LOGIN, *fields))
         player.writer.close()
     else:
+        audit('login_succeeded', account=name, ip=player.ip)
         finish_login(player, name, True, room)
 
 
@@ -151,7 +189,7 @@ def send_new_captcha(player: Player) -> None:
 
 @handles(Incoming.CREATE_ACCOUNT)
 def on_create_account(player: Player, packet: PacketReader) -> None:
-    if player.room:
+    if player.room or player.checking_password:
         return
     name, client_hash = normalize_name(packet.utf().strip()), packet.utf()
     email, answer = packet.utf().strip(), packet.utf()
@@ -163,11 +201,21 @@ def on_create_account(player: Player, packet: PacketReader) -> None:
         return send_login_result(player, LoginResult.BAD_NAME)
     if not client_hash:
         return send_login_result(player, LoginResult.WRONG_LOGIN)
+    if not player.world.throttle.signup_allowed(player.ip):
+        audit('signup_refused', account=name, ip=player.ip)
+        return send_login_result(player, LoginResult.SIGNED_UP_RECENTLY)
+    run_password_check(player, sign_up(player, name, email[:MAX_EMAIL], client_hash))
+
+
+async def sign_up(player: Player, name: str, email: str, client_hash: str) -> None:
     try:
-        player.world.accounts.create(name, email[:MAX_EMAIL], client_hash)
-    except NameTaken:
+        await hash_in_thread(player, player.world.accounts.create, name, email, client_hash)
+    except (NameTaken, sqlite3.IntegrityError):
         return send_login_result(player, LoginResult.NAME_TAKEN, name)
     except EmailTaken:
         return send_login_result(player, LoginResult.EMAIL_TAKEN, name)
-    log.info('   account created: %s', name)
+    player.world.throttle.signed_up(player.ip)
+    if player.writer.is_closing():
+        return
+    audit('signup', account=name, ip=player.ip)
     finish_login(player, name, True, DEFAULT_ROOM)

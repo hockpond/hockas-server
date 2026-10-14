@@ -11,6 +11,7 @@ from accounts import Accounts
 from fashion import Fashion
 from maps import Maps
 from social import Channels
+from security import Throttle
 from nicknames import name_key
 
 if TYPE_CHECKING:
@@ -18,8 +19,11 @@ if TYPE_CHECKING:
 
 
 class World:
-    def __init__(self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None):
+    def __init__(self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None,
+                 throttle: Optional[Throttle] = None):
         self.accounts, self.catalog = accounts, catalog
+        self.throttle = throttle or Throttle()
+        self.password_checks = asyncio.Semaphore(2)
         self.maps = maps or Maps()
         self.fashion = Fashion(accounts.path)
         self.rooms: Dict[str, Room] = {}

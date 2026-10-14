@@ -363,8 +363,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.world.find_player('Target'))
         async with Client(self.port) as again:
             await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
-            await again.settle()
-            fields = self.legacy(again)[0].split('\x01')
+            fields = (await again.wait_for(Outgoing.LEGACY)).utf().split('\x01')
             self.assertEqual((fields[0], fields[2]), ('\x1a\x12', 'spam'))
             self.assertGreater(int(fields[1]), 7000 * 1000)
         await self.command(modo, 'unban target')
@@ -406,8 +405,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(modo, 'bandef target hack')
         async with Client(self.port) as again:
             await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
-            await again.settle()
-            self.assertEqual(self.legacy(again)[0], '\x1a\x12\x01hack')
+            self.assertEqual((await again.wait_for(Outgoing.LEGACY)).utf(), '\x1a\x12\x01hack')
 
     async def test_mute_blocks_chat_until_unmute(self):
         modo = await self.connect('Modo', room='room', roles=[Role.MODERATOR])
