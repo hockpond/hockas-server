@@ -21,10 +21,7 @@ class PricesTest(unittest.TestCase):
         prices = builder.Prices({(0, 1): [500, 50], (0, 2): [200, 40], (0, 3): [200, 40], (0, 4): None,
                                  (22, 2): [6000, 300]})
         rows = builder.priced([[0, 1, 5], [0, 4, 0], [0, 99, 1], [9, 1, 0]], prices)
-        self.assertEqual(rows, [[0, 1, 5, 500, 50],    # official
-                                [0, 4, 0, 200, 40],    # not sold officially: still in the shop, usual price
-                                [0, 99, 1, 200, 40],   # unknown: usual price of category 0
-                                [9, 1, 0, 200, 40]])   # unknown category: usual price overall
+        self.assertEqual(rows, [[0, 1, 5, 500, 50], [0, 4, 0, 200, 40], [0, 99, 1, 200, 40], [9, 1, 0, 200, 40]])
         self.assertEqual(prices.guessed, [(0, 4), (0, 99), (9, 1)])
 
 

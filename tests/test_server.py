@@ -18,12 +18,10 @@ def login_body(name: str, password: str = '') -> bytes:
 
 
 def change_gender_body(sequence: int, gender: int) -> bytes:
-    """What the profile's gender radio buttons send (client: V_ST_ChangerDeGenre in OutTribulleLegacyPacket)."""
     return Tribulle.CHANGE_GENDER.to_bytes(2, 'big') + sequence.to_bytes(4, 'big') + gender.to_bytes(4, 'big')
 
 
 async def next_tribulle(client: Client, code: int):
-    """Next 60,1 packet carrying tribulle `code`, as a reader positioned after the code."""
     while True:
         packet = await client.wait_for(Outgoing.TRIBULLE)
         if packet.short() == code:
@@ -154,7 +152,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             changed = await next_tribulle(client, Tribulle.GENDER_CHANGED)
             self.assertEqual((changed.utf(), changed.int()), ('Mouse', 2))
             info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
-            info.take(12)  # sequence, id, avatar
+            info.take(12)
             self.assertEqual(info.int(), 2)
         self.assertEqual(self.accounts.get('Mouse').gender, 2)
 
@@ -166,7 +164,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('profil'))
             profile = await client.wait_for(Outgoing.PROFILE)
-            profile.utf(), profile.take(9)  # id, created, role
+            profile.utf(), profile.take(9)
             self.assertEqual(profile.byte(), 2)
 
     async def test_invalid_gender_is_refused(self):

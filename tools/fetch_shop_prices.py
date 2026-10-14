@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-"""Download the official shop prices from the Transformice wiki into server/shop_prices.json.
+"""Download the official shop prices from https://transformice.fandom.com/wiki/Shop into server/shop_prices.json.
 
-The real server sends prices with the shop; no client file has them. The fan wiki
-(https://transformice.fandom.com/wiki/Shop) keeps one table per category, one {{SR|...}} row per item
-(Template:Shop item row): `{{SR|<code>|<id>|<name>|<cheese>|<fraises>|...}}`, where "-" means "not sold
-for that currency", `t=c` marks a collector item (still sold) and any other `t=...` an item that is not sold
-(event reward, code, ...). build_shop_catalog.py then applies the result.
-
-  python3 tools/fetch_shop_prices.py      (the only tool here that goes online)
+Wiki rows: {{SR|<code>|<id>|<name>|<cheese>|<fraises>|...}}; "-" = not sold for that currency; t=c = collector
+(sold); any other t=... = not sold.
 """
 import datetime
 import json
@@ -34,7 +29,6 @@ def wikitext(page: str) -> str:
 
 
 def row_templates(text: str):
-    """Body of every top-level {{SR|...}} call, nested templates included."""
     start = 0
     while (start := text.find('{{SR|', start)) >= 0:
         depth, end = 0, start
@@ -52,7 +46,6 @@ def row_templates(text: str):
 
 
 def split_args(body: str):
-    """Positional and named template arguments, splitting on `|` outside nested {{ }} and [[ ]]."""
     args, current, depth = [], '', 0
     i = 0
     while i < len(body):
@@ -79,13 +72,11 @@ def split_args(body: str):
 
 
 def price(value: str) -> int:
-    """'1,500' -> 1500; '-' (not sold for this currency) -> 0, which the client also reads as unavailable."""
     value = value.replace(',', '').strip()
     return int(value) if value.isdigit() else 0
 
 
 def parse_row(body: str):
-    """(code, item id, [cheese, fraises] or None when the item is not sold), or None for a non-item row."""
     positional, named = split_args(body)
     if len(positional) < 2 or not positional[1].isdigit():
         return None
@@ -98,7 +89,6 @@ def parse_row(body: str):
 
 
 def shaman_item_id(base: int, skin: int) -> int:
-    """Same as catalog.shaman_item_id (client: ShamanObjectSkins.composeObjectCode)."""
     return base * 10000 + skin + 10000 if skin > 99 else base * 100 + skin
 
 
