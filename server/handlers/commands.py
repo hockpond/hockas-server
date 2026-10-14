@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Dict, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Tuple
 
 from dispatch import handles
 from handlers.gameplay import kill
@@ -26,6 +26,10 @@ class Command:
 
 
 COMMANDS: Dict[str, Command] = {}
+CLIENT_COMMANDS = ('help', 'room', 'salonauto', 'roominfo', 'version', 'clavier', 'fullscreen', 'menu', 'music',
+                   'nosouris', 'w', 'c', 't', 'tc', 'silence', 'silence*', 'clear', 'ignore', 'chat', 'friend', 'who',
+                   'font', 'fontsize')
+MAX_LISTED_COMPLETIONS = 40
 STAFF = (Role.MAPCREW, Role.MODERATOR)
 MODERATORS = (Role.MODERATOR,)
 
@@ -198,9 +202,28 @@ def online_mapcrew(player: Player, argument: str) -> None:
     list_online_staff(player, Role.MAPCREW, 'MapcrewEnLigne', 'MapcrewPasEnLigne')
 
 
+def can_use(player: Player, entry: Command) -> bool:
+    return not entry.roles or player.has_role(*entry.roles)
+
+
+def available_commands(player: Player) -> List[str]:
+    return sorted({name for name, entry in COMMANDS.items() if can_use(player, entry)} | set(CLIENT_COMMANDS))
+
+
+@handles(Incoming.COMPLETE_COMMAND)
+def on_complete_command(player: Player, packet: PacketReader) -> None:
+    prefix = packet.utf().strip().lstrip('/').lower()
+    matches = [name for name in available_commands(player) if name.startswith(prefix)]
+    if len(matches) == 1:
+        player.send(Packet(Outgoing.COMPLETED_COMMAND).utf(matches[0]))
+    elif matches:
+        shown = '  '.join('/' + name for name in matches[:MAX_LISTED_COMPLETIONS])
+        send_message(player, '<BL>' + shown + ('  ...' if len(matches) > MAX_LISTED_COMPLETIONS else ''))
+
+
 @handles(Incoming.COMMAND)
 def on_command(player: Player, packet: PacketReader) -> None:
     name, _, argument = packet.utf().strip().lstrip('/').partition(' ')
     entry = COMMANDS.get(name.lower())
-    if entry and (not entry.roles or player.has_role(*entry.roles)):
+    if entry and can_use(player, entry):
         entry.action(player, argument.strip())
