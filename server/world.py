@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Dict, Iterator, Optional, Set
 from catalog import Catalog
 from room import Room
 from accounts import Accounts
+from social import Channels
 
 if TYPE_CHECKING:
     from player import Player
@@ -19,6 +20,7 @@ class World:
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
         self.stopped = asyncio.Event()
+        self.channels = Channels()
         self.shutdown_task: Optional[asyncio.Task] = None
 
     def next_player_id(self) -> int:
