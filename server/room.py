@@ -7,9 +7,11 @@ import re
 import time
 from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
+from achievements import add_first, gain_xp, record_stats
 from funcorp import FunCorp
 import maps
 from maps import RACING, VANILLA, CustomMap
+from progress import XP_PER_SURVIVAL
 from messages import broadcast_translated
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
@@ -32,6 +34,8 @@ BAN_VOTES = 8
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
 BOOTCAMP_RESPAWN_SECONDS = 2
+SURVIVOR_DEATH_POINTS = 1
+SURVIVOR_ALIVE_POINTS = 10
 
 
 class Room:
@@ -76,6 +80,18 @@ class Room:
         return self.mode == 'bootcamp'
 
     @property
+    def is_survivor(self) -> bool:
+        return self.mode == 'survivor'
+
+    @property
+    def is_defilante(self) -> bool:
+        return self.mode == 'defilante'
+
+    @property
+    def is_points_game(self) -> bool:
+        return self.is_racing or self.is_defilante
+
+    @property
     def map_category(self) -> int:
         return self.custom_map.category if self.custom_map else VANILLA
 
@@ -109,8 +125,9 @@ class Room:
                 await asyncio.sleep(COUNTDOWN_SECONDS)
                 self.broadcast(Packet(Outgoing.START_ROUND).bool(False))
             await self.wait_for_round_end()
-            if self.is_racing:
-                self.end_racing_round()
+            self.end_round()
+            if self.is_points_game:
+                self.end_game_round()
             countdown = self.forced_next_map is None
         self.world.rooms.pop(self.name, None)
 
@@ -128,27 +145,79 @@ class Room:
         leader = max(self.players, key=lambda p: p.score, default=None)
         return leader if leader and leader.score > 0 else None
 
-    def end_racing_round(self) -> None:
-        """A racing game is 10 rounds; the best score is announced after the last one."""
+    def end_round(self) -> None:
+        if not self.is_survivor:
+            return
+        survivors = [p for p in self.players if p.is_playing and not p.is_shaman]
+        for player in survivors:
+            player.score += SURVIVOR_ALIVE_POINTS
+            record_stats(player, survivor_survived=1)
+            gain_xp(player, XP_PER_SURVIVAL)
+        if not survivors and any(not p.is_shaman for p in self.players):
+            for shaman in (p for p in self.players if p.is_shaman):
+                gain_xp(shaman, XP_PER_SURVIVAL)
+
+    def end_game_round(self) -> None:
+        """Racing and défilante games are 10 rounds; the best score is announced after the last one
+        (a défilante win counts as a first)."""
         self.game_round += 1
         if self.game_round >= RACING_ROUNDS:
             leader = self.racing_leader()
             if leader:
                 broadcast_translated(self, 'MeilleurJoueur', leader.name, color='N')
+                if self.is_defilante:
+                    add_first(leader)
             self.game_round = 0
             for player in self.players:
                 player.score = 0
 
     def hole_points(self, place: int, normal: dict, other: int) -> int:
-        if self.is_racing:
+        if self.is_points_game:
             return RACING_POINTS.get(place, RACING_OTHER_POINTS)
         return normal.get(place, other)
 
     def hurry(self) -> None:
-        """Racing: once fewer than 3 mice are left playing, at most 20 seconds remain."""
-        if self.is_racing and self.alive_count() < HURRY_BELOW_ALIVE \
-                and self.round_ends_at - time.monotonic() > HURRY_SECONDS:
+        """At most 20 seconds remain once: racing/défilante have fewer than 3 mice playing, a défilante mouse
+        reached the hole, or every survivor shaman is dead."""
+        if self.is_points_game:
+            rushed = self.alive_count() < HURRY_BELOW_ALIVE or (self.is_defilante and self.finished_count > 0)
+        elif self.is_survivor:
+            shamans = [p for p in self.players if p.is_shaman]
+            rushed = bool(shamans) and not any(p.is_playing for p in shamans)
+        else:
+            rushed = False
+        if rushed and self.round_ends_at - time.monotonic() > HURRY_SECONDS:
             self.set_round_time(HURRY_SECONDS)
+
+    def record_round_start(self) -> None:
+        for player in self.players:
+            if self.is_survivor:
+                record_stats(player, survivor_rounds=1, survivor_shaman=int(player.is_shaman))
+            elif self.is_racing:
+                record_stats(player, racing_rounds=1)
+            elif self.is_defilante:
+                record_stats(player, defilante_rounds=1)
+
+    def record_death(self, player: Player) -> None:
+        if self.is_survivor and not player.is_shaman:
+            player.score += SURVIVOR_DEATH_POINTS
+            for shaman in (p for p in self.players if p.is_shaman):
+                record_stats(shaman, survivor_kills=1)
+
+    def record_finish(self, player: Player, place: int) -> None:
+        if self.is_bootcamp and player.has_cheese:
+            record_stats(player, bootcamp=1)
+        elif self.is_racing:
+            record_stats(player, racing_finished=1, racing_firsts=int(place == 1), racing_podiums=int(place <= 3))
+        elif self.is_defilante:
+            record_stats(player, defilante_finished=1, defilante_points=player.round_points)
+
+    def collect_bonus(self, player: Player, bonus_id: int) -> None:
+        if self.is_defilante and player.is_playing and bonus_id not in player.collected_bonuses:
+            player.collected_bonuses.add(bonus_id)
+            player.score += 1
+            player.round_points += 1
+            self.broadcast(Packet(Outgoing.PLAYER_SCORE).int(player.id).short(player.score))
 
     def pick_map(self) -> int:
         """Next slot of the mode's rotation; a slot with no extracted maps plays a vanilla map."""
@@ -200,6 +269,7 @@ class Room:
         chosen = next((p for p in self.players if name_key(p.name) == name_key(self.next_shaman or '')), None)
         self.next_shaman = None
         self.pick_shamans(chosen)
+        self.record_round_start()
         if self.sync_player not in self.players:
             self.sync_player = self.players[0] if self.players else None
         for player in self.players:
@@ -239,7 +309,7 @@ class Room:
         shaman_ids = [p.id for p in self.players if p.is_shaman] + [0, 0]
         player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
-        if self.is_racing:
+        if self.is_points_game:
             leader = self.racing_leader()
             player.send(Packet(Outgoing.ROUND_COUNTER).byte(self.game_round).int(leader.id if leader else 0))
         player.send(Packet(Outgoing.ROUND_TIME).short(seconds_left))

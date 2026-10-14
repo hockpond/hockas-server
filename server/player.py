@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 from dispatch import ROUTES
 from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
@@ -33,6 +33,9 @@ class Player:
         self.room: Optional[Room] = None
         self.score = 0
         self.title = 0
+        self.title_stars = 1
+        self.round_points = 0
+        self.collected_bonuses: Set[int] = set()
         self.gender = 0
         self.tribulle_online = False
         self.silence = 1
@@ -68,6 +71,8 @@ class Player:
 
     def reset_round_state(self) -> None:
         self.is_dead = self.has_finished = self.has_cheese = self.is_shaman = False
+        self.round_points = 0
+        self.collected_bonuses = set()
 
     def room_in_round(self, round_code: int) -> Optional[Room]:
         """The player's room if `round_code` is its current round (packets from a previous map are ignored)."""
@@ -93,7 +98,7 @@ class Player:
         return bytes(Packet().utf(self.display_name).int(self.id).bool(self.is_shaman)
                      .byte(int(not self.is_playing)).short(self.score).byte(int(self.has_cheese))
                      .short(self.title)
-                     .byte(1)                        # title stars
+                     .byte(self.title_stars)
                      .byte(self.gender)
                      .utf('')                        # avatar
                      .utf(self.inventory.look_string())

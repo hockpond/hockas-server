@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import captcha
 import progress
+from achievements import account_titles
 from dispatch import handles
 from handlers.progression import send_level, send_skills
 from handlers.shop import send_fur_preload, send_promotions
@@ -58,8 +59,10 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
         player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
-        if player.title not in progress.unlocked_titles(account.cheese, account.firsts, player.roles):
+        titles = account_titles(account, player.roles)
+        if player.title not in titles:
             player.title = progress.STARTING_TITLE
+        player.title_stars = titles[player.title]
     log.info('   logged in: %s%s', player.name, '' if registered else ' (guest)')
     player.connected_at = time.monotonic()
     login_ok = Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(player.playtime).byte(0).int(player.id)

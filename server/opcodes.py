@@ -8,6 +8,7 @@ class Incoming:
 
     MOVEMENT = (149, 26)
     DIED = (4, 5)
+    DEFILANTE_BONUS = (5, 25)
     GOT_CHEESE = (5, 19)
     ENTERED_HOLE = (5, 18)
     SHAMAN_SUMMON = (5, 20)
@@ -71,6 +72,7 @@ class Outgoing:
     PLAYER_MOVEMENT = (144, 48)
     PLAYER_GOT_CHEESE = (144, 6)
     PLAYER_FINISHED = (8, 6)
+    PLAYER_SCORE = (8, 7)
     SHAMAN_SUMMON = (5, 20)
     CHAT_MESSAGE = (6, 6)
     MESSAGE = (6, 9)
