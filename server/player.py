@@ -12,6 +12,7 @@ from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
 from opcodes import Incoming
 from protocol import Packet, PacketReader, frame, read_frame
 from roles import Role
+from security import audit
 import social
 
 if TYPE_CHECKING:
@@ -48,6 +49,11 @@ class Player:
         self.roles: List[int] = []
         self.playtime = 0
         self.connected_at = time.monotonic()
+        peer = writer.get_extra_info('peername')
+        self.ip: str = peer[0] if peer else ''
+        self.logged_in = False
+        self.checking_password = False
+        self.password_task: Optional[asyncio.Task] = None
         self.xp = 0
         self.skills: Dict[int, int] = {}
         self.inventory = Inventory(cheese=GUEST_CHEESE, strawberries=GUEST_FRAISE)
@@ -113,6 +119,12 @@ class Player:
                      .raw(b'\x00'))
 
     async def run(self) -> None:
+        throttle = self.world.throttle
+        if not throttle.connect(self.ip):
+            audit('connection_refused', ip=self.ip)
+            self.writer.close()
+            return
+        deadline = asyncio.get_running_loop().call_later(throttle.limits.login_deadline, self.close_if_not_logged_in)
         try:
             while True:
                 self.handle(await read_frame(self.reader))
@@ -120,6 +132,8 @@ class Player:
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
         finally:
+            deadline.cancel()
+            throttle.disconnect(self.ip)
             if self.room:
                 log.info('%s disconnected', self.name)
             self.writer.close()
@@ -128,6 +142,10 @@ class Player:
             social.on_logout(self)
             if self.room:
                 self.room.remove_player(self)
+
+    def close_if_not_logged_in(self) -> None:
+        if not self.logged_in:
+            self.writer.close()
 
     def handle(self, data: bytes) -> None:
         code = (data[0], data[1])

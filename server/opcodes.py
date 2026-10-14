@@ -195,5 +195,6 @@ class LoginResult:
     WRONG_LOGIN = 2
     NAME_TAKEN = 3
     BAD_NAME = 4
+    SIGNED_UP_RECENTLY = 5
     WRONG_CAPTCHA = 7
     EMAIL_TAKEN = 10

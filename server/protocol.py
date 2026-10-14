@@ -110,6 +110,9 @@ def frame(packet: Packet) -> bytes:
     return encode_varint(len(data)) + data
 
 
+MAX_FRAME = 1 << 20
+
+
 async def read_frame(reader: asyncio.StreamReader) -> bytes:
     """Client -> server: varint length, sequence byte (unused), packet."""
     length = shift = 0
@@ -119,5 +122,7 @@ async def read_frame(reader: asyncio.StreamReader) -> bytes:
         shift += 7
         if not byte & 0x80:
             break
+    if length > MAX_FRAME:
+        raise ConnectionError(f'frame of {length} bytes')
     await reader.readexactly(1)
     return await reader.readexactly(length)
