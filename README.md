@@ -20,7 +20,8 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `server.py` | entry point, CLI |
 | `protocol.py`, `opcodes.py` | wire format, packet codes |
 | `dispatch.py` | `@handles(code)` routing table |
-| `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands`, `moderation`, `funcorp`, `admin` |
+| `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands`, `moderation`, `funcorp`, `admin`, `tribulle` |
 | `world.py`, `room.py`, `player.py` | server state, round loop, connection |
 | `accounts.py` | SQLite account repository |
+| `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |

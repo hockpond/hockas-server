@@ -15,9 +15,10 @@ from inventory import STARTING_CHEESE, STARTING_FRAISE
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 PBKDF2_ROUNDS = 200_000
+LISTS = ('friends', 'ignores')
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
                  'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
-                 'roles': "'[]'", 'playtime': 0}
+                 'roles': "'[]'", 'playtime': 0, 'last_seen': 0}
 
 
 class NameTaken(Exception):
@@ -61,6 +62,14 @@ class Account:
     playtime: int
 
 
+@dataclass
+class ContactInfo:
+    id: int
+    name: str
+    gender: int
+    last_seen: int
+
+
 def stretch(client_hash: str, salt: bytes) -> bytes:
     """The client sends a salted SHA-256 (PasswordHasher), which is password-equivalent: never store it as is."""
     return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, PBKDF2_ROUNDS)
@@ -98,6 +107,9 @@ class Accounts:
                              ('offline', 'INTEGER NOT NULL DEFAULT 0')):
             if column not in sanction_columns:
                 conn.execute(f'ALTER TABLE sanctions ADD COLUMN {column} {kind}')
+        for table in LISTS:
+            conn.execute(f'CREATE TABLE IF NOT EXISTS {table} (owner TEXT COLLATE NOCASE, name TEXT COLLATE NOCASE,'
+                         ' PRIMARY KEY (owner, name))')
 
     def create(self, name: str, email: str, client_hash: str) -> None:
         salt = os.urandom(16)
@@ -196,6 +208,37 @@ class Accounts:
             rows = conn.execute('SELECT kind, until, reason, author, created, revoked, revoked_by, revoked_at, offline FROM sanctions WHERE name = ?'
                                 ' ORDER BY id DESC', (name,)).fetchall()
         return [Sanction(*row) for row in rows]
+
+    def contacts(self, table: str, owner: str) -> List[str]:
+        with self._connect() as conn:
+            return [row[0] for row in conn.execute(f'SELECT accounts.name FROM {table} JOIN accounts'
+                                                   f' ON accounts.name = {table}.name WHERE owner = ?'
+                                                   f' ORDER BY accounts.name', (owner,))]
+
+    def has_contact(self, table: str, owner: str, name: str) -> bool:
+        with self._connect() as conn:
+            return conn.execute(f'SELECT 1 FROM {table} WHERE owner = ? AND name = ?', (owner, name)).fetchone() is not None
+
+    def add_contact(self, table: str, owner: str, name: str) -> None:
+        with self._connect() as conn:
+            conn.execute(f'INSERT OR IGNORE INTO {table} (owner, name) VALUES (?, ?)', (owner, name))
+
+    def remove_contact(self, table: str, owner: str, name: str) -> bool:
+        with self._connect() as conn:
+            return conn.execute(f'DELETE FROM {table} WHERE owner = ? AND name = ?', (owner, name)).rowcount > 0
+
+    def followers(self, name: str) -> List[str]:
+        with self._connect() as conn:
+            return [row[0] for row in conn.execute('SELECT owner FROM friends WHERE name = ?', (name,))]
+
+    def contact_info(self, name: str) -> Optional[ContactInfo]:
+        with self._connect() as conn:
+            row = conn.execute('SELECT rowid, name, gender, last_seen FROM accounts WHERE name = ?', (name,)).fetchone()
+        return ContactInfo(*row) if row else None
+
+    def set_last_seen(self, name: str, timestamp: int) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET last_seen = ? WHERE name = ?', (timestamp, name))
 
     def add_playtime(self, name: str, seconds: int) -> None:
         with self._connect() as conn:
