@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 GUEST_PREFIX = '*'
 GUEST_NAME = GUEST_PREFIX + 'Souris'
 SHAMAN_COLOR = 0x95D9D6
+NO_NAME_COLOR = -1  # 0 would paint the name black
 
 
 class Player:
@@ -99,7 +100,7 @@ class Player:
                      .bool(False)
                      .int(DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color)
                      .int(SHAMAN_COLOR)
-                     .int(0).int(0 if not effects or effects.name_color is None else effects.name_color)
+                     .int(0).int(NO_NAME_COLOR if not effects or effects.name_color is None else effects.name_color)
                      .raw(b'\x00'))
 
     async def run(self) -> None:
