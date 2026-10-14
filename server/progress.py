@@ -23,10 +23,10 @@ class ModeStat(NamedTuple):
 
 
 MODE_STATS = (
-    ModeStat(26, 'survivor_rounds', 1000, 120), ModeStat(27, 'survivor_shaman', 800, 121),
-    ModeStat(28, 'survivor_kills', 20000, 122), ModeStat(29, 'survivor_survived', 10000, 123),
     ModeStat(30, 'racing_rounds', 1500, 124), ModeStat(31, 'racing_finished', 10000, 125),
     ModeStat(32, 'racing_firsts', 10000, 126), ModeStat(33, 'racing_podiums', 10000, 127),
+    ModeStat(26, 'survivor_rounds', 1000, 120), ModeStat(27, 'survivor_shaman', 800, 121),
+    ModeStat(28, 'survivor_kills', 20000, 122), ModeStat(29, 'survivor_survived', 10000, 123),
     ModeStat(42, 'defilante_rounds', 1500, 288), ModeStat(43, 'defilante_finished', 10000, 287),
     ModeStat(44, 'defilante_points', 100000, 286),
 )
