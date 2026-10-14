@@ -6,9 +6,7 @@ The real server sends the shop catalog itself; we derive it from what the client
   count is the number of `Couleur<N>_<hex>` children (the same rule as AnimationLibrary.collectColorClips)
 - furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every fourrures/f<id>.swf
 - shaman object skins: every chamanes/o<base>,<skin>.swf
-Prices are not in any client file: they come from server/shop_prices.json (official prices, written by
-tools/fetch_shop_prices.py). Items without an official price (not sold officially, or newer than the wiki)
-stay in the shop with the most common official price of their category.
+Prices come from server/shop_prices.json (tools/fetch_shop_prices.py).
 """
 import json, lzma, os, re, struct, zlib
 from collections import Counter
@@ -160,14 +158,10 @@ def color_slots(sprites, char, seen=None):
 
 
 def shaman_item_id(base, skin):
-    """Same as catalog.shaman_item_id (client: ShamanObjectSkins.composeObjectCode)."""
     return base * 10000 + skin + 10000 if skin > 99 else base * 100 + skin
 
 
 class Prices:
-    """Official [cheese, fraises] per item. Items without one (`None` = not sold officially, or not listed) get
-    their category's usual price, or the most common price overall for a category the wiki doesn't list."""
-
     def __init__(self, known):
         self.known = known
         self.usual = {}
@@ -182,7 +176,6 @@ class Prices:
         self.guessed = []
 
     def get(self, group, key):
-        """[cheese, fraises] for `key`: the official price, else the usual one (and `key` goes in `guessed`)."""
         if self.known.get(key) is not None:
             return self.known[key]
         self.guessed.append(key)
@@ -203,7 +196,6 @@ def load_prices(path=PRICES):
 
 
 def priced(rows, prices):
-    """[group, index, slots] rows -> [group, index, slots, cheese, fraises]; every item stays in the shop."""
     return [[group, index, slots, *prices.get(group, (group, index))] for group, index, slots in rows]
 
 

@@ -1,4 +1,3 @@
-"""Tribulle (community) messages carried in packet 60,1. Only gender is implemented."""
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-GENDERS = (0, 1, 2)  # unknown, female, male (client: UtilTribulle.GENRE_INCONNU / GENRE_FILLE / GENRE_GARCON)
+GENDERS = (0, 1, 2)
 
 
 def tribulle_packet(code: int) -> Packet:
@@ -21,11 +20,6 @@ def tribulle_packet(code: int) -> Packet:
 
 
 def send_user_game_info(player: Player, sequence: int = 0) -> None:
-    """Sets the client's own gender (client: GestionnaireDonneesUtilisateurVieux.onReponseDemandeInfosJeuUtilisateur).
-
-    Sent at login and after a change: the GENDER_CHANGED signal alone doesn't update the local player, because
-    it is matched against Constantes.LOGIN, which the client never sets.
-    """
     player.send(tribulle_packet(Tribulle.USER_GAME_INFO).int(sequence).int(player.id).int(0).int(player.gender)
                 .int(0).utf(''))
 
@@ -39,6 +33,7 @@ def change_gender(player: Player, sequence: int, gender: int) -> None:
         player.world.accounts.set_gender(player.name, gender)
     player.send(tribulle_packet(Tribulle.CHANGE_GENDER_RESULT).int(sequence).byte(Tribulle.SUCCESS))
     player.send(tribulle_packet(Tribulle.GENDER_CHANGED).utf(player.name).int(gender))
+    # GENDER_CHANGED alone doesn't update the local player: the client matches it against Constantes.LOGIN, never set
     send_user_game_info(player)
 
 

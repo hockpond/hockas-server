@@ -30,8 +30,8 @@ class CatalogTest(unittest.TestCase):
 
     def test_shipped_catalog_loads(self):
         self.assertTrue(self.catalog.clothing and self.catalog.shaman and self.catalog.banners)
-        self.assertEqual(self.catalog.clothing[1], CatalogItem(0, 1, 5, 500, 50))  # propeller hat, official price
-        self.assertEqual(self.catalog.clothing[clothing_id(0, 3)].fraise_price, 0)  # helmet: cheese only
+        self.assertEqual(self.catalog.clothing[1], CatalogItem(0, 1, 5, 500, 50))
+        self.assertEqual(self.catalog.clothing[clothing_id(0, 3)].fraise_price, 0)
 
     def test_fur_badges(self):
         self.assertEqual(self.catalog.fur_badge(CatalogItem(FUR_CATEGORY, 27, 0, 500, 50)), 2)
