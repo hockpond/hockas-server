@@ -142,6 +142,12 @@ class Accounts:
             conn.execute('UPDATE accounts SET shop_cheese = ?, shop_fraise = ?, shop_items = ? WHERE name = ?',
                          (cheese, strawberries, json.dumps(items), name))
 
+    def add_shop_currency(self, name: str, cheese: bool, amount: int) -> int:
+        column = 'shop_cheese' if cheese else 'shop_fraise'
+        with self._connect() as conn:
+            conn.execute(f'UPDATE accounts SET {column} = MAX(0, {column} + ?) WHERE name = ?', (amount, name))
+            return conn.execute(f'SELECT {column} FROM accounts WHERE name = ?', (name,)).fetchone()[0]
+
     def save_skills(self, name: str, skills: Dict[int, int]) -> None:
         with self._connect() as conn:
             conn.execute('UPDATE accounts SET skills = ? WHERE name = ?', (json.dumps(skills), name))

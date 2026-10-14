@@ -1,3 +1,5 @@
+import asyncio
+import time
 import unittest
 
 import support
@@ -256,6 +258,61 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await fc.send(Incoming.TRANSFORM, b'\x00\x05')
         transform = await watcher.wait_for(Outgoing.TRANSFORM)
         self.assertEqual((transform.int(), transform.short()), (fc_id, 5))
+
+    async def test_admin_commands_need_admin(self):
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        await self.command(modo, 'givecheese modo 50')
+        await self.command(modo, 'setrole modo admin')
+        await self.command(modo, 'shutdown 1s')
+        self.assertEqual(self.accounts.get('Modo').roles, [Role.MODERATOR])
+        self.assertIsNone(self.world.shutdown_task)
+
+    async def test_set_round_time_and_respawn(self):
+        admin = await self.connect('Admin', room='timed', roles=[Role.ADMIN])
+        await self.connect('Other', room='timed')
+        admin.received.clear()
+        await self.command(admin, 'setroundtime 30')
+        self.assertEqual((await admin.wait_for(Outgoing.ROUND_TIME)).short(), 30)
+        self.assertAlmostEqual(self.room_of('Admin').round_ends_at - time.monotonic(), 30, delta=1)
+        other = self.world.find_player('Other')
+        self.assertTrue(other.is_dead)
+        await self.command(admin, 'respawn other')
+        self.assertFalse(other.is_dead)
+        joined = await admin.wait_for(Outgoing.PLAYER_JOINED)
+        self.assertEqual(joined.utf(), 'Other')
+
+    async def test_set_role_and_give_currency(self):
+        admin = await self.connect('Admin', roles=[Role.ADMIN])
+        target = await self.connect('Target')
+        self.accounts.create('Offline', '', client_hash(PASSWORD))
+        await self.command(admin, 'setrole target funcorp mapcrew')
+        self.assertEqual(self.accounts.get('Target').roles, [Role.MAPCREW, Role.FUNCORP])
+        self.assertEqual(self.world.find_player('Target').roles, [Role.MAPCREW, Role.FUNCORP])
+        await self.command(admin, 'setrole target wizard')
+        self.assertIn('<R>Unknown role wizard.', self.messages(admin))
+        await self.command(admin, 'givecheese target 40')
+        popup = await target.wait_for(Outgoing.CURRENCY_RECEIVED)
+        self.assertEqual((popup.byte(), popup.int()), (0, 40))
+        self.assertEqual(self.accounts.get('Target').shop_cheese, 40)
+        await self.command(admin, 'givefraises offline 7')
+        await self.command(admin, 'givefraises offline -10')
+        self.assertEqual(self.accounts.get('Offline').shop_fraise, 0)
+        self.assertIn('<V>Offline</V> <J>now has <BL>7</BL> fraises.', self.messages(admin))
+
+    async def test_shutdown_warns_and_stops(self):
+        admin = await self.connect('Admin', roles=[Role.ADMIN])
+        await self.command(admin, 'shutdown 1s')
+        self.assertEqual((await admin.wait_for(Outgoing.SERVER_SHUTDOWN)).int(), 1000)
+        await asyncio.wait_for(self.world.stopped.wait(), 3)
+        await asyncio.sleep(0.2)
+        self.assertIsNone(self.world.find_player('Admin'))
+        self.world.stopped.clear()
+        admin = await self.connect('Admin2', roles=[Role.ADMIN])
+        await self.command(admin, 'shutdown 5')
+        task = self.world.shutdown_task
+        await self.command(admin, 'shutdown off')
+        self.assertTrue(task.cancelled())
+        self.assertIn('<J>Shutdown cancelled.', self.messages(admin))
 
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
