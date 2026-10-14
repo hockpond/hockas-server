@@ -314,6 +314,26 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(task.cancelled())
         self.assertIn('<J>Shutdown cancelled.', self.messages(admin))
 
+    async def test_tab_completes_only_allowed_commands(self):
+        player = await self.connect('Mouse')
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        await player.send(Incoming.COMPLETE_COMMAND, utf('/frie'))
+        self.assertEqual((await player.wait_for(Outgoing.COMPLETED_COMMAND)).utf(), 'friend')
+        await player.send(Incoming.COMPLETE_COMMAND, utf('/casi'))
+        await player.settle()
+        self.assertFalse([p for p in player.received if (p[0], p[1]) == Outgoing.COMPLETED_COMMAND])
+        await modo.send(Incoming.COMPLETE_COMMAND, utf('/casi'))
+        self.assertEqual((await modo.wait_for(Outgoing.COMPLETED_COMMAND)).utf(), 'casier')
+        await modo.send(Incoming.COMPLETE_COMMAND, utf('/ban'))
+        await modo.settle()
+        self.assertIn('<BL>/ban  /bandef', self.messages(modo))
+        player.received.clear()
+        await player.send(Incoming.COMPLETE_COMMAND, utf('/'))
+        await player.settle()
+        listed = self.messages(player)[-1]
+        self.assertIn('/profil', listed)
+        self.assertNotIn('/kick', listed)
+
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
         await self.command(player, 'racing')
