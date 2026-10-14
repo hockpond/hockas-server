@@ -8,6 +8,8 @@ import time
 from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 from funcorp import FunCorp
+from maps import RACING, CustomMap
+from messages import broadcast_translated
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
 
@@ -16,9 +18,16 @@ if TYPE_CHECKING:
     from world import World
 
 ROUND_SECONDS = 120
+RACING_ROUND_SECONDS = 60
+RACING_ROUNDS = 10
+RACING_POINTS = {1: 4, 2: 3, 3: 2}
+RACING_OTHER_POINTS = 1
+HURRY_SECONDS = 20
+HURRY_BELOW_ALIVE = 3
 COUNTDOWN_SECONDS = 3
 VANILLA_MAPS = range(0, 211)
 OFFICIAL_ROOM = re.compile(r'(vanilla|survivor|racing|bootcamp|defilante|music|village)?\d+', re.I)
+MODES = ('bootcamp', 'vanilla', 'survivor', 'racing', 'defilante')  # official priority when a name has several
 BAN_VOTES = 8
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
@@ -30,6 +39,8 @@ class Room:
         self.players: List[Player] = []
         self.round_code = 0
         self.map_code = 0
+        self.custom_map: Optional[CustomMap] = None
+        self.game_round = 0
         self.forced_next_map: Optional[int] = None
         self.queued_map: Optional[int] = None
         self.next_shaman: Optional[str] = None
@@ -48,6 +59,19 @@ class Room:
     @property
     def is_official(self) -> bool:
         return OFFICIAL_ROOM.fullmatch(self.name.lstrip('*')) is not None
+
+    @property
+    def mode(self) -> str:
+        name = self.name.lower()
+        return next((mode for mode in MODES if mode in name), 'normal')
+
+    @property
+    def is_racing(self) -> bool:
+        return self.mode == 'racing'
+
+    @property
+    def round_seconds(self) -> int:
+        return RACING_ROUND_SECONDS if self.is_racing else ROUND_SECONDS
 
     def owner_name(self) -> Optional[str]:
         match = re.fullmatch(r'\*?strm_(.+)', self.name, re.I)
@@ -75,6 +99,8 @@ class Room:
                 await asyncio.sleep(COUNTDOWN_SECONDS)
                 self.broadcast(Packet(Outgoing.START_ROUND).bool(False))
             await self.wait_for_round_end()
+            if self.is_racing:
+                self.end_racing_round()
             countdown = self.forced_next_map is None
         self.world.rooms.pop(self.name, None)
 
@@ -88,6 +114,41 @@ class Room:
             except asyncio.TimeoutError:
                 pass
 
+    def racing_leader(self) -> Optional[Player]:
+        leader = max(self.players, key=lambda p: p.score, default=None)
+        return leader if leader and leader.score > 0 else None
+
+    def end_racing_round(self) -> None:
+        """A racing game is 10 rounds; the best score is announced after the last one."""
+        self.game_round += 1
+        if self.game_round >= RACING_ROUNDS:
+            leader = self.racing_leader()
+            if leader:
+                broadcast_translated(self, 'MeilleurJoueur', leader.name, color='N')
+            self.game_round = 0
+            for player in self.players:
+                player.score = 0
+
+    def hole_points(self, place: int, normal: dict, other: int) -> int:
+        if self.is_racing:
+            return RACING_POINTS.get(place, RACING_OTHER_POINTS)
+        return normal.get(place, other)
+
+    def hurry(self) -> None:
+        """Racing: once fewer than 3 mice are left playing, at most 20 seconds remain."""
+        if self.is_racing and self.alive_count() < HURRY_BELOW_ALIVE \
+                and self.round_ends_at - time.monotonic() > HURRY_SECONDS:
+            self.set_round_time(HURRY_SECONDS)
+
+    def pick_map(self) -> int:
+        if self.is_racing:
+            racing = [custom.code for custom in self.world.maps.racing()]
+            if len(racing) > 1 and self.map_code in racing:
+                racing.remove(self.map_code)
+            if racing:
+                return random.choice(racing)
+        return random.choice(VANILLA_MAPS)
+
     def set_round_time(self, seconds: int) -> None:
         self.round_ends_at = time.monotonic() + seconds
         self.broadcast(Packet(Outgoing.ROUND_TIME).short(seconds))
@@ -99,17 +160,20 @@ class Room:
         elif self.queued_map is not None:
             self.map_code = self.queued_map
         else:
-            self.map_code = random.choice(VANILLA_MAPS)
+            self.map_code = self.pick_map()
+        self.custom_map = self.world.maps.get(self.map_code)
         self.forced_next_map = self.queued_map = None
         self.round_started_at = time.monotonic() + countdown * COUNTDOWN_SECONDS
-        self.round_ends_at = self.round_started_at + ROUND_SECONDS
+        self.round_ends_at = self.round_started_at + self.round_seconds
         self.finished_count = 0
         self.round_over.clear()
         for player in self.players:
             player.reset_round_state()
         chosen = next((p for p in self.players if p.name.lower() == (self.next_shaman or '').lower()), None)
         self.next_shaman = None
-        if chosen:
+        if self.is_racing:
+            pass
+        elif chosen:
             chosen.is_shaman = True
         elif len(self.players) > 1:
             max(self.players, key=lambda p: (p.score, random.random())).is_shaman = True
@@ -139,16 +203,22 @@ class Room:
 
     def send_round_state(self, player: Player, countdown: bool = False) -> None:
         seconds_left = max(1, int(self.round_ends_at - time.monotonic()))
-        player.send(Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
-                    .int(0)            # map XML length: 0 = vanilla map built into the client
-                    .utf('')           # map author
-                    .byte(0)           # map category
-                    .bool(False).bool(False).bool(False).bool(False).int(0))
+        new_map = Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
+        if self.custom_map:
+            category = RACING if self.custom_map.is_racing else self.custom_map.category
+            new_map.int(len(self.custom_map.compressed)).raw(self.custom_map.compressed)
+            new_map.utf(self.custom_map.author).byte(category)
+        else:
+            new_map.int(0).utf('').byte(0)  # no XML: vanilla map built into the client
+        player.send(new_map.bool(False).bool(False).bool(False).bool(False).int(0))
         player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
                     .raw(b''.join(p.player_info() for p in self.players)))
         shaman_id = next((p.id for p in self.players if p.is_shaman), 0)
         player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_id).int(0)  # second shaman id
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
+        if self.is_racing:
+            leader = self.racing_leader()
+            player.send(Packet(Outgoing.ROUND_COUNTER).byte(self.game_round).int(leader.id if leader else 0))
         player.send(Packet(Outgoing.ROUND_TIME).short(seconds_left))
         player.send(Packet(Outgoing.START_ROUND).bool(countdown))
 

@@ -59,6 +59,7 @@ class Outgoing:
 
     JOINED_ROOM = (5, 21)
     NEW_MAP = (5, 2)
+    ROUND_COUNTER = (5, 1)
     PLAYER_LIST = (144, 1)
     PLAYER_JOINED = (144, 2)
     SHAMAN_INFO = (8, 11)
