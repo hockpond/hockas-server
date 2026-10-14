@@ -64,7 +64,7 @@ def send_profile(player: Player, name: str) -> None:
     gender = online.gender if online else account.gender
     role = profile_role(online.roles if online else account.roles)
     shown_title = account.title if account.title in titles else progress.STARTING_TITLE
-    p = Packet(Outgoing.PROFILE).utf(account.name).int(0).int(account.created).byte(role).byte(gender).utf('').utf('')
+    p = Packet(Outgoing.PROFILE).utf(account.full_name).int(0).int(account.created).byte(role).byte(gender).utf('').utf('')
     for stat in (0, 0, account.firsts, account.cheese, 0, 0, 0, 0, 0, 0):  # ProfileWindow.showPlayerProfile order
         p.int(stat)
     p.short(shown_title).short(len(titles))

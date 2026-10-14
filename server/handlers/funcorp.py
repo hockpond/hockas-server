@@ -10,6 +10,7 @@ from messages import broadcast_translated, send_message
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader
 from roles import Role
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -25,9 +26,9 @@ HELP = ('<J>FunCorp commands:</J> <BL>/funcorp</BL>, /changesize <names|*> <size
 def targets(player: Player, names: List[str]) -> List[Player]:
     if '*' in names:
         return list(player.room.players)
-    wanted = {name.lower() for name in names}
-    found = [p for p in player.room.players if p.name.lower() in wanted]
-    missing = wanted - {p.name.lower() for p in found}
+    wanted = {name_key(name) for name in names}
+    found = [p for p in player.room.players if name_key(p.name) in wanted]
+    missing = wanted - {name_key(p.name) for p in found}
     if missing:
         send_message(player, '<R>Not in this room: ' + ', '.join(sorted(missing)))
     return found

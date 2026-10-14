@@ -98,8 +98,8 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((info.byte(), info.int()), (1, 0))
         self.assertEqual(read_friend(info)['name'], '')
         friends = [read_friend(info) for _ in range(info.short())]
-        self.assertEqual([(f['name'], f['mutual'], f['online']) for f in friends], [('Friend', 0, 0)])
-        self.assertEqual(read_names(info), ['Other'])
+        self.assertEqual([(f['name'], f['mutual'], f['online']) for f in friends], [('Friend#1234', 0, 0)])
+        self.assertEqual(read_names(info), ['Other#1234'])
         self.assertEqual((info.utf(), info.int(), info.utf(), info.int(), info.utf(), info.int()), ('', 0, '', 0, '', 0))
         self.assertFalse(info.rest())
 
@@ -109,7 +109,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         await self.send(mouse, Tribulle.ADD_FRIEND, 3, 'friend')
         self.assertEqual(self.outcome(mouse, Tribulle.ADD_FRIEND_RESULT), Tribulle.SUCCESS)
         added = read_friend(self.last(mouse, Tribulle.FRIEND_ADDED))
-        self.assertEqual((added['name'], added['mutual'], added['online']), ('Friend', 0, 0))
+        self.assertEqual((added['name'], added['mutual'], added['online']), ('Friend#1234', 0, 0))
         await self.send(mouse, Tribulle.ADD_FRIEND, 4, 'Friend')
         self.assertEqual(self.outcome(mouse, Tribulle.ADD_FRIEND_RESULT), Tribulle.IMPOSSIBLE)
         await self.send(mouse, Tribulle.ADD_FRIEND, 5, 'Nobody')
@@ -118,7 +118,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         await self.send(friend, Tribulle.ADD_FRIEND, 1, 'Mouse')
         updated = read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))
         self.assertEqual((updated['name'], updated['mutual'], updated['online'], updated['service'],
-                          updated['location']), ('Friend', 1, 1, 4, 'en-1'))
+                          updated['location']), ('Friend#1234', 1, 1, 4, 'en-1'))
 
         await self.send(mouse, Tribulle.OPEN_FRIEND_LIST, 9)
         self.assertEqual(self.outcome(mouse, Tribulle.OPEN_FRIEND_LIST_RESULT), Tribulle.SUCCESS)
@@ -146,12 +146,12 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         self.accounts.add_contact(FRIENDS, 'Mouse', 'Friend')
         self.accounts.add_contact(FRIENDS, 'Friend', 'Mouse')
         friend = await self.connect('Friend')
-        self.assertEqual(self.last(mouse, Tribulle.FRIEND_CONNECTED).utf(), 'Friend')
+        self.assertEqual(self.last(mouse, Tribulle.FRIEND_CONNECTED).utf(), 'Friend#1234')
         self.assertEqual(read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))['online'], 1)
         await friend.__aexit__()
         self.clients.remove(friend)
         await mouse.settle()
-        self.assertEqual(self.last(mouse, Tribulle.FRIEND_DISCONNECTED).utf(), 'Friend')
+        self.assertEqual(self.last(mouse, Tribulle.FRIEND_DISCONNECTED).utf(), 'Friend#1234')
         self.assertEqual(read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))['online'], 0)
         self.assertGreater(self.accounts.contact_info('Friend').last_seen, 0)
 
@@ -166,7 +166,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.outcome(mouse, Tribulle.ADD_IGNORE_RESULT), Tribulle.UNKNOWN_PLAYER)
         await self.send(mouse, Tribulle.REQUEST_IGNORE_LIST, 4)
         listed = self.last(mouse, Tribulle.IGNORE_LIST)
-        self.assertEqual((listed.int(), read_names(listed)), (4, ['Other']))
+        self.assertEqual((listed.int(), read_names(listed)), (4, ['Other#1234']))
         await self.send(mouse, Tribulle.REMOVE_IGNORE, 5, 'Other')
         self.assertEqual(self.outcome(mouse, Tribulle.REMOVE_IGNORE_RESULT), Tribulle.SUCCESS)
         self.assertEqual(self.accounts.contacts(IGNORES, 'Mouse'), [])
@@ -179,7 +179,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         for client in (mouse, friend):
             whisper = self.last(client, Tribulle.WHISPER)
             self.assertEqual((whisper.utf(), whisper.int(), whisper.utf(), whisper.utf()),
-                             ('Mouse', 1, 'Friend', 'hello'))
+                             ('Mouse#1234', 1, 'Friend#1234', 'hello'))
 
         self.accounts.create('Away', '', client_hash(PASSWORD))
         await self.send(mouse, Tribulle.SEND_WHISPER, 2, 'Away', 'hi')
@@ -196,7 +196,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         await self.send(mouse, Tribulle.SEND_WHISPER, 6, 'Friend', 'friends can')
         whisper = self.last(friend, Tribulle.WHISPER)
         self.assertEqual((whisper.utf(), whisper.int(), whisper.utf(), whisper.utf()),
-                         ('Mouse', 1, 'Friend', 'friends can'))
+                         ('Mouse#1234', 1, 'Friend#1234', 'friends can'))
 
         await self.send(friend, Tribulle.ADD_IGNORE, 7, 'Mouse')
         friend.received.clear()
@@ -224,11 +224,11 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         for client in (mouse, friend):
             message = self.last(client, Tribulle.CHANNEL_MESSAGE)
             self.assertEqual((message.utf(), message.int(), message.utf(), message.utf()),
-                             ('Friend', 1, 'cheese', 'hi all'))
+                             ('Friend#1234', 1, 'cheese', 'hi all'))
 
         await self.send(mouse, Tribulle.CHANNEL_MEMBERS, 3, 'Cheese')
         members = self.last(mouse, Tribulle.CHANNEL_MEMBERS_RESULT)
-        self.assertEqual((members.int(), members.byte(), read_names(members)), (3, Tribulle.SUCCESS, ['Mouse', 'Friend']))
+        self.assertEqual((members.int(), members.byte(), read_names(members)), (3, Tribulle.SUCCESS, ['Mouse#1234', 'Friend#1234']))
 
         await self.send(friend, Tribulle.LEAVE_CHANNEL, 4, 'cheese')
         self.assertEqual(self.last(friend, Tribulle.CHANNEL_LEFT).utf(), 'cheese')

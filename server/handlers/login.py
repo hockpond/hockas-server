@@ -50,16 +50,17 @@ def send_login_result(player: Player, result: int, info: str = '') -> None:
 
 
 def finish_login(player: Player, name: str, registered: bool, room: str) -> None:
-    log.info('   logged in: %s%s', name, '' if registered else ' (guest)')
     player.name = name
     if registered:
         account = player.world.accounts.get(name)
         assert account is not None
+        player.name = account.full_name
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
         player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
         if player.title not in progress.unlocked_titles(account.cheese, account.firsts, player.roles):
             player.title = progress.STARTING_TITLE
+    log.info('   logged in: %s%s', player.name, '' if registered else ' (guest)')
     player.connected_at = time.monotonic()
     login_ok = Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(player.playtime).byte(0).int(player.id)
     login_ok.bool(registered).byte(len(player.roles))
@@ -112,7 +113,7 @@ def on_login(player: Player, packet: PacketReader) -> None:
     if not name:
         log.info('   login failed: %s', requested_name)
         send_login_result(player, LoginResult.WRONG_LOGIN)
-    elif name in player.world.online_names():
+    elif player.world.is_online(name):
         send_login_result(player, LoginResult.ALREADY_CONNECTED)
     elif ban := player.world.accounts.active_sanction(name, 'ban'):
         log.info('   banned: %s', name)

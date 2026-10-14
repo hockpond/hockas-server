@@ -11,6 +11,7 @@ from accounts import Accounts
 from fashion import Fashion
 from maps import Maps
 from social import Channels
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -37,9 +38,12 @@ class World:
     def online_names(self) -> Set[str]:
         return {player.name for player in self.players()}
 
+    def is_online(self, name: str) -> bool:
+        return self.find_player(name) is not None
+
     def find_player(self, name: str) -> Optional[Player]:
-        name = name.lower()
-        return next((player for player in self.players() if player.name.lower() == name), None)
+        name = name_key(name)
+        return next((player for player in self.players() if name_key(player.name) == name), None)
 
     def room(self, name: str) -> Room:
         if name not in self.rooms:
