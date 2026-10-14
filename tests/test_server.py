@@ -19,7 +19,7 @@ def login_body(name: str, password: str = '') -> bytes:
 
 
 def change_gender_body(sequence: int, gender: int) -> bytes:
-    return Tribulle.CHANGE_GENDER.to_bytes(2, 'big') + sequence.to_bytes(4, 'big') + gender.to_bytes(4, 'big')
+    return Tribulle.CHANGE_GENDER.to_bytes(2, 'big') + sequence.to_bytes(4, 'big') + gender.to_bytes(1, 'big')
 
 
 async def next_tribulle(client: Client, code: int):
@@ -150,18 +150,12 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.TRIBULLE, change_gender_body(7, 2))
             result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
             self.assertEqual((result.int(), result.byte()), (7, Tribulle.SUCCESS))
-            changed = await next_tribulle(client, Tribulle.GENDER_CHANGED)
-            self.assertEqual((changed.utf(), changed.int()), ('Mouse', 2))
-            info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
-            info.take(12)
-            self.assertEqual(info.int(), 2)
+            self.assertEqual((await next_tribulle(client, Tribulle.GENDER_CHANGED)).byte(), 2)
         self.assertEqual(self.accounts.get('Mouse').gender, 2)
 
         async with Client(self.port) as client:
             await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
-            info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
-            info.take(12)
-            self.assertEqual(info.int(), 2)
+            self.assertEqual((await next_tribulle(client, Tribulle.CONNECTION_INFO)).byte(), 2)
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('profil'))
             profile = await client.wait_for(Outgoing.PROFILE)
@@ -174,7 +168,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.TRIBULLE, change_gender_body(1, 9))
             result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
-            self.assertEqual((result.int(), result.byte()), (1, Tribulle.INVALID_ID))
+            self.assertEqual((result.int(), result.byte()), (1, Tribulle.IMPOSSIBLE))
         self.assertEqual(self.accounts.get('Mouse').gender, 0)
 
     async def test_guest_gender_lasts_the_session_only(self):

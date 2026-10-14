@@ -7,7 +7,7 @@ from catalog import Catalog
 from opcodes import Incoming, Outgoing, Tribulle
 from protocol import PacketReader
 from server import start
-from social import FRIENDS, IGNORES, MUTUAL
+from social import FRIENDS, IGNORES, SILENCE_FRIENDS
 from world import World
 
 CATALOG = Catalog.load()
@@ -26,8 +26,12 @@ def request(code: int, sequence: int, *fields) -> bytes:
 
 
 def read_friend(packet: PacketReader) -> dict:
-    return dict(id=packet.int(), avatar=packet.int(), name=packet.utf(), mask=packet.int(), last_seen=packet.int(),
-                service=packet.int(), location=packet.utf(), online=packet.byte())
+    return dict(id=packet.int(), name=packet.utf(), gender=packet.byte(), avatar=packet.int(), mutual=packet.byte(),
+                online=packet.byte(), service=packet.int(), location=packet.utf(), last_seen=packet.int())
+
+
+def read_names(packet: PacketReader) -> list:
+    return [packet.utf() for _ in range(packet.short())]
 
 
 class SocialTest(unittest.IsolatedAsyncioTestCase):
@@ -51,6 +55,7 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
             self.accounts.create(name, '', client_hash(PASSWORD))
         client = await Client(self.port).__aenter__()
         self.clients.append(client)
+        await client.send(Incoming.HANDSHAKE, b'')
         await client.send(Incoming.LOGIN, login_body(name))
         await client.wait_for(Outgoing.JOINED_ROOM)
         await client.settle()
@@ -74,54 +79,66 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(packets, f'no tribulle {code}')
         return packets[-1]
 
-    async def test_lists_are_sent_at_login(self):
+    def outcome(self, client: Client, code: int) -> int:
+        reply = self.last(client, code)
+        reply.int()
+        return reply.byte()
+
+    async def test_tribulle_2_and_connection_info_at_login(self):
         self.accounts.create('Friend', '', client_hash(PASSWORD))
         self.accounts.create('Mouse', '', client_hash(PASSWORD))
+        self.accounts.set_gender('Mouse', 1)
         self.accounts.add_contact(FRIENDS, 'Mouse', 'Friend')
-        self.accounts.add_contact(IGNORES, 'Mouse', 'Friend')
+        self.accounts.add_contact(IGNORES, 'Mouse', 'Other')
+        self.accounts.create('Other', '', client_hash(PASSWORD))
+        self.accounts.add_contact(IGNORES, 'Mouse', 'Other')
         mouse = await self.connect('Mouse')
-        friends = self.last(mouse, Tribulle.FRIEND_LIST_RESULT)
-        self.assertEqual((friends.int(), friends.short()), (0, 1))
-        self.assertEqual(read_friend(friends)['name'], 'Friend')
-        ignores = self.last(mouse, Tribulle.IGNORE_LIST_RESULT)
-        self.assertEqual((ignores.int(), ignores.short()), (0, 1))
-        self.assertEqual(ignores.take(20), b'Friend'.ljust(20, b'\0'))
+        self.assertIn(b'\x01', [p[2:] for p in mouse.received if (p[0], p[1]) == Outgoing.TRIBULLE_VERSION])
+        info = self.last(mouse, Tribulle.CONNECTION_INFO)
+        self.assertEqual((info.byte(), info.int()), (1, 0))
+        self.assertEqual(read_friend(info)['name'], '')
+        friends = [read_friend(info) for _ in range(info.short())]
+        self.assertEqual([(f['name'], f['mutual'], f['online']) for f in friends], [('Friend', 0, 0)])
+        self.assertEqual(read_names(info), ['Other'])
+        self.assertEqual((info.utf(), info.int(), info.utf(), info.int(), info.utf(), info.int()), ('', 0, '', 0, '', 0))
+        self.assertFalse(info.rest())
 
     async def test_friends(self):
         mouse = await self.connect('Mouse')
         friend = await self.connect('Friend')
         await self.send(mouse, Tribulle.ADD_FRIEND, 3, 'friend')
-        result = self.last(mouse, Tribulle.ADD_FRIEND_RESULT)
-        self.assertEqual((result.int(), result.byte()), (3, Tribulle.SUCCESS))
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_FRIEND_RESULT), Tribulle.SUCCESS)
         added = read_friend(self.last(mouse, Tribulle.FRIEND_ADDED))
-        self.assertEqual((added['name'], added['mask'] & MUTUAL, added['online']), ('Friend', 0, 0))
-
+        self.assertEqual((added['name'], added['mutual'], added['online']), ('Friend', 0, 0))
         await self.send(mouse, Tribulle.ADD_FRIEND, 4, 'Friend')
-        self.assertEqual(self.last(mouse, Tribulle.ADD_FRIEND_RESULT).rest()[-1], Tribulle.ALREADY_FRIEND)
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_FRIEND_RESULT), Tribulle.IMPOSSIBLE)
         await self.send(mouse, Tribulle.ADD_FRIEND, 5, 'Nobody')
-        self.assertEqual(self.last(mouse, Tribulle.ADD_FRIEND_RESULT).rest()[-1], Tribulle.INVALID_NAME)
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_FRIEND_RESULT), Tribulle.UNKNOWN_PLAYER)
 
         await self.send(friend, Tribulle.ADD_FRIEND, 1, 'Mouse')
-        mutual = read_friend(self.last(mouse, Tribulle.FRIEND_NOW_MUTUAL))
-        self.assertEqual((mutual['name'], mutual['mask'] & MUTUAL, mutual['online']), ('Friend', MUTUAL, 1))
-        self.assertEqual(mutual['location'], 'en-1')
+        updated = read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))
+        self.assertEqual((updated['name'], updated['mutual'], updated['online'], updated['service'],
+                          updated['location']), ('Friend', 1, 1, 4, 'en-1'))
 
-        await self.send(mouse, Tribulle.FRIEND_LIST, 9)
-        friends = self.last(mouse, Tribulle.FRIEND_LIST_RESULT)
-        self.assertEqual((friends.int(), friends.short()), (9, 1))
-        self.assertEqual(read_friend(friends)['online'], 1)
+        await self.send(mouse, Tribulle.OPEN_FRIEND_LIST, 9)
+        self.assertEqual(self.outcome(mouse, Tribulle.OPEN_FRIEND_LIST_RESULT), Tribulle.SUCCESS)
+        listed = self.last(mouse, Tribulle.FRIEND_LIST)
+        read_friend(listed)
+        self.assertEqual(listed.short(), 1)
+        self.assertEqual(read_friend(listed)['online'], 1)
+        await self.send(mouse, Tribulle.CLOSE_FRIEND_LIST, 10)
+        self.assertEqual(self.outcome(mouse, Tribulle.CLOSE_FRIEND_LIST_RESULT), Tribulle.SUCCESS)
 
         await mouse.send(Incoming.JOIN_ROOM, utf('') + utf('cheese') + utf('') + b'\x00')
         await mouse.settle()
         await friend.settle()
-        location = self.last(friend, Tribulle.FRIEND_LOCATION)
-        self.assertEqual((location.int(), location.int(), location.utf()),
-                         (self.accounts.contact_info('Mouse').id, 4, 'en-cheese'))
+        self.assertEqual(read_friend(self.last(friend, Tribulle.FRIEND_UPDATED))['location'], 'en-cheese')
 
         await self.send(friend, Tribulle.REMOVE_FRIEND, 2, 'Mouse')
-        self.assertEqual(self.last(friend, Tribulle.FRIEND_REMOVED).utf(), 'Mouse')
-        self.assertEqual(self.last(mouse, Tribulle.FRIEND_NO_LONGER_MUTUAL).int(),
-                         self.accounts.contact_info('Friend').id)
+        self.assertEqual(self.outcome(friend, Tribulle.REMOVE_FRIEND_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.last(friend, Tribulle.FRIEND_REMOVED).int(), self.accounts.contact_info('Mouse').id)
+        updated = read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))
+        self.assertEqual((updated['mutual'], updated['online'], updated['location']), (0, 0, ''))
 
     async def test_friend_connection_notices(self):
         mouse = await self.connect('Mouse')
@@ -129,93 +146,104 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         self.accounts.add_contact(FRIENDS, 'Mouse', 'Friend')
         self.accounts.add_contact(FRIENDS, 'Friend', 'Mouse')
         friend = await self.connect('Friend')
-        self.assertEqual(read_friend(self.last(mouse, Tribulle.FRIEND_CONNECTED))['name'], 'Friend')
+        self.assertEqual(self.last(mouse, Tribulle.FRIEND_CONNECTED).utf(), 'Friend')
+        self.assertEqual(read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))['online'], 1)
         await friend.__aexit__()
         self.clients.remove(friend)
         await mouse.settle()
-        disconnected = self.last(mouse, Tribulle.FRIEND_DISCONNECTED)
-        self.assertEqual((disconnected.int(), disconnected.int()), (4, self.accounts.contact_info('Friend').id))
+        self.assertEqual(self.last(mouse, Tribulle.FRIEND_DISCONNECTED).utf(), 'Friend')
+        self.assertEqual(read_friend(self.last(mouse, Tribulle.FRIEND_UPDATED))['online'], 0)
         self.assertGreater(self.accounts.contact_info('Friend').last_seen, 0)
+
+    async def test_blacklist(self):
+        mouse = await self.connect('Mouse')
+        self.accounts.create('Other', '', client_hash(PASSWORD))
+        await self.send(mouse, Tribulle.ADD_IGNORE, 1, 'other')
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_IGNORE_RESULT), Tribulle.SUCCESS)
+        await self.send(mouse, Tribulle.ADD_IGNORE, 2, 'Mouse')
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_IGNORE_RESULT), Tribulle.IMPOSSIBLE)
+        await self.send(mouse, Tribulle.ADD_IGNORE, 3, 'Nobody')
+        self.assertEqual(self.outcome(mouse, Tribulle.ADD_IGNORE_RESULT), Tribulle.UNKNOWN_PLAYER)
+        await self.send(mouse, Tribulle.REQUEST_IGNORE_LIST, 4)
+        listed = self.last(mouse, Tribulle.IGNORE_LIST)
+        self.assertEqual((listed.int(), read_names(listed)), (4, ['Other']))
+        await self.send(mouse, Tribulle.REMOVE_IGNORE, 5, 'Other')
+        self.assertEqual(self.outcome(mouse, Tribulle.REMOVE_IGNORE_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.accounts.contacts(IGNORES, 'Mouse'), [])
 
     async def test_whispers(self):
         mouse = await self.connect('Mouse')
         friend = await self.connect('Friend')
         await self.send(mouse, Tribulle.SEND_WHISPER, 1, 'friend', 'hello')
-        self.assertEqual(self.last(mouse, Tribulle.WHISPER_RESULT).rest()[-1], Tribulle.SUCCESS)
-        received = self.last(friend, Tribulle.WHISPER)
-        self.assertEqual((received.utf(), received.utf(), received.byte(), received.byte()), ('Mouse', 'hello', 0, 0))
-        echo = self.last(mouse, Tribulle.WHISPER)
-        self.assertEqual((echo.utf(), echo.utf(), echo.byte(), echo.byte()), ('Friend', 'hello', 0, 1))
+        self.assertEqual(self.outcome(mouse, Tribulle.WHISPER_RESULT), Tribulle.SUCCESS)
+        for client in (mouse, friend):
+            whisper = self.last(client, Tribulle.WHISPER)
+            self.assertEqual((whisper.utf(), whisper.int(), whisper.utf(), whisper.utf()),
+                             ('Mouse', 1, 'Friend', 'hello'))
 
         self.accounts.create('Away', '', client_hash(PASSWORD))
         await self.send(mouse, Tribulle.SEND_WHISPER, 2, 'Away', 'hi')
-        self.assertEqual(self.last(mouse, Tribulle.WHISPER_RESULT).rest()[-1], Tribulle.NOT_CONNECTED)
-        await self.send(mouse, Tribulle.SEND_WHISPER, 3, 'Nobody', 'hi')
-        self.assertEqual(self.last(mouse, Tribulle.WHISPER_RESULT).rest()[-1], Tribulle.INVALID_RECIPIENT)
+        self.assertEqual(self.outcome(mouse, Tribulle.WHISPER_RESULT), Tribulle.UNKNOWN_PLAYER)
 
-        await self.send(friend, Tribulle.SET_SILENCE, 4, b'\x01', 'busy')
+        await self.send(friend, Tribulle.SET_SILENCE, 3, bytes([SILENCE_FRIENDS]), 'busy')
+        self.assertEqual(self.outcome(friend, Tribulle.SILENCE_RESULT), Tribulle.SUCCESS)
         friend.received.clear()
-        await self.send(mouse, Tribulle.SEND_WHISPER, 5, 'Friend', 'are you there')
-        system = self.last(mouse, Tribulle.SYSTEM_WHISPER)
-        self.assertEqual((system.utf(), system.utf()), ('Friend', '${trad#erreur.tribulle.23} : busy'))
+        await self.send(mouse, Tribulle.SEND_WHISPER, 4, 'Friend', 'are you there')
+        result = self.last(mouse, Tribulle.WHISPER_RESULT)
+        self.assertEqual((result.int(), result.byte(), result.utf()), (4, Tribulle.SILENCED, 'busy'))
         self.assertFalse(self.tribulle(friend, Tribulle.WHISPER))
-        await self.send(friend, Tribulle.ADD_FRIEND, 6, 'Mouse')
-        await self.send(mouse, Tribulle.SEND_WHISPER, 7, 'Friend', 'friends can')
+        await self.send(friend, Tribulle.ADD_FRIEND, 5, 'Mouse')
+        await self.send(mouse, Tribulle.SEND_WHISPER, 6, 'Friend', 'friends can')
         whisper = self.last(friend, Tribulle.WHISPER)
-        self.assertEqual((whisper.utf(), whisper.utf()), ('Mouse', 'friends can'))
+        self.assertEqual((whisper.utf(), whisper.int(), whisper.utf(), whisper.utf()),
+                         ('Mouse', 1, 'Friend', 'friends can'))
 
-        await self.send(friend, Tribulle.ADD_IGNORE, 8, 'Mouse')
-        self.assertEqual(self.last(friend, Tribulle.IGNORE_ADDED).utf(), 'Mouse')
+        await self.send(friend, Tribulle.ADD_IGNORE, 7, 'Mouse')
         friend.received.clear()
-        await self.send(mouse, Tribulle.SEND_WHISPER, 9, 'Friend', 'ignored')
+        await self.send(mouse, Tribulle.SEND_WHISPER, 8, 'Friend', 'ignored')
         self.assertFalse(self.tribulle(friend, Tribulle.WHISPER))
-        await self.send(friend, Tribulle.REMOVE_IGNORE, 10, 'Mouse')
-        self.assertEqual(self.last(friend, Tribulle.IGNORE_REMOVED).utf(), 'Mouse')
-        await self.send(friend, Tribulle.REMOVE_IGNORE, 11, 'Mouse')
-        self.assertEqual(self.last(friend, Tribulle.REMOVE_IGNORE_RESULT).rest()[-1], Tribulle.NOT_IGNORED)
+        await self.send(friend, Tribulle.SEND_WHISPER, 9, 'Mouse', 'hi')
+        self.assertEqual(self.outcome(friend, Tribulle.WHISPER_RESULT), Tribulle.BLACKLISTED)
 
         self.accounts.add_sanction('Mouse', 'mute', 1, 'flood', 'Modo')
-        await self.send(mouse, Tribulle.SEND_WHISPER, 12, 'Friend', 'muted')
-        self.assertEqual(self.last(mouse, Tribulle.WHISPER_RESULT).rest()[-1], Tribulle.MUTED)
+        await self.send(mouse, Tribulle.SEND_WHISPER, 10, 'Friend', 'muted')
+        self.assertEqual(self.outcome(mouse, Tribulle.WHISPER_RESULT), Tribulle.MUTED)
 
     async def test_channels(self):
         mouse = await self.connect('Mouse')
         friend = await self.connect('Friend')
-        await self.send(mouse, Tribulle.JOIN_CHANNEL, 1, '#Cheese')
-        self.assertEqual(self.last(mouse, Tribulle.JOIN_CHANNEL_RESULT).rest()[-1], Tribulle.SUCCESS)
-        joined = self.last(mouse, Tribulle.CHANNEL_JOINED)
-        channel_id = joined.int()
-        self.assertEqual((joined.utf(), joined.byte(), joined.short()), ('#Cheese', 1, 1))
-        await self.send(mouse, Tribulle.JOIN_CHANNEL, 2, '#cheese')
-        self.assertEqual(self.last(mouse, Tribulle.JOIN_CHANNEL_RESULT).rest()[-1], Tribulle.ALREADY_IN_CHANNEL)
-        await self.send(mouse, Tribulle.JOIN_CHANNEL, 3, '#bad<name>')
-        self.assertEqual(self.last(mouse, Tribulle.JOIN_CHANNEL_RESULT).rest()[-1], Tribulle.INVALID_CHANNEL)
+        await self.send(mouse, Tribulle.JOIN_CHANNEL, 1, 'Cheese', b'\x01')
+        self.assertEqual(self.outcome(mouse, Tribulle.JOIN_CHANNEL_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.last(mouse, Tribulle.CHANNEL_JOINED).utf(), 'Cheese')
+        await self.send(mouse, Tribulle.JOIN_CHANNEL, 2, 'bad<name>', b'\x01')
+        self.assertEqual(self.outcome(mouse, Tribulle.JOIN_CHANNEL_RESULT), Tribulle.INVALID_NAME)
+        await self.send(friend, Tribulle.JOIN_CHANNEL, 1, 'cheese', b'\x01')
 
-        await self.send(friend, Tribulle.JOIN_CHANNEL, 1, '#cheese')
-        member = self.last(mouse, Tribulle.CHANNEL_MEMBER_JOINED)
-        self.assertEqual((member.int(), member.int(), member.utf()),
-                         (channel_id, self.world.find_player('Friend').id, 'Friend'))
-
-        await self.send(friend, Tribulle.SEND_CHANNEL_MESSAGE, 2, channel_id.to_bytes(4, 'big'), 'hi all')
+        await self.send(friend, Tribulle.SEND_CHANNEL_MESSAGE, 2, 'cheese', 'hi all')
+        self.assertEqual(self.outcome(friend, Tribulle.CHANNEL_MESSAGE_RESULT), Tribulle.SUCCESS)
         for client in (mouse, friend):
             message = self.last(client, Tribulle.CHANNEL_MESSAGE)
-            self.assertEqual((message.int(), message.utf(), message.utf()), (channel_id, 'Friend', 'hi all'))
+            self.assertEqual((message.utf(), message.int(), message.utf(), message.utf()),
+                             ('Friend', 1, 'cheese', 'hi all'))
 
-        await self.send(mouse, Tribulle.CHANNEL_MEMBERS, 4, channel_id.to_bytes(4, 'big'))
+        await self.send(mouse, Tribulle.CHANNEL_MEMBERS, 3, 'Cheese')
         members = self.last(mouse, Tribulle.CHANNEL_MEMBERS_RESULT)
-        members.int()
-        ids = [members.int() for _ in range(members.short())]
-        self.assertEqual(([members.utf() for _ in range(members.short())], len(ids)), (['Mouse', 'Friend'], 2))
+        self.assertEqual((members.int(), members.byte(), read_names(members)), (3, Tribulle.SUCCESS, ['Mouse', 'Friend']))
 
-        await self.send(friend, Tribulle.LEAVE_CHANNEL, 5, channel_id.to_bytes(4, 'big'))
-        self.assertEqual(self.last(friend, Tribulle.CHANNEL_LEFT).int(), channel_id)
-        left = self.last(mouse, Tribulle.CHANNEL_MEMBER_LEFT)
-        self.assertEqual((left.int(), left.int()), (channel_id, self.world.find_player('Friend').id))
+        await self.send(friend, Tribulle.LEAVE_CHANNEL, 4, 'cheese')
+        self.assertEqual(self.last(friend, Tribulle.CHANNEL_LEFT).utf(), 'cheese')
+        await self.send(friend, Tribulle.SEND_CHANNEL_MESSAGE, 5, 'cheese', 'still here?')
+        self.assertEqual(self.outcome(friend, Tribulle.CHANNEL_MESSAGE_RESULT), Tribulle.IMPOSSIBLE)
 
         await mouse.__aexit__()
         self.clients.remove(mouse)
         await friend.settle()
-        self.assertFalse(self.world.channels.by_name)
+        self.assertFalse(self.world.channels.members)
+
+    async def test_no_tribe_yet(self):
+        mouse = await self.connect('Mouse')
+        await self.send(mouse, Tribulle.SEND_TRIBE_MESSAGE, 1, 'hi tribe')
+        self.assertEqual(self.outcome(mouse, Tribulle.TRIBE_MESSAGE_RESULT), Tribulle.NOT_IN_TRIBE)
 
 
 if __name__ == '__main__':

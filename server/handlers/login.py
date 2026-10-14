@@ -10,7 +10,6 @@ import captcha
 from dispatch import handles
 from handlers.progression import send_level, send_skills
 from handlers.shop import send_fur_preload
-from handlers.tribulle import send_user_game_info
 from inventory import Inventory
 from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
@@ -64,7 +63,6 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
     for role in player.roles:
         login_ok.byte(role)
     player.send(login_ok.bool(False).short(0).short(0))
-    send_user_game_info(player)
     player.send(Packet(Outgoing.UNLOCKED_EMOJIS).varint(0))
     send_fur_preload(player)
     if registered:
@@ -77,6 +75,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
 @handles(Incoming.HANDSHAKE)
 def on_handshake(player: Player, packet: PacketReader) -> None:
     player.send(Packet(Outgoing.HANDSHAKE_OK).int(1).utf('en').utf('en').int(0).bool(False))
+    social.on_handshake(player)
 
 
 @handles(Incoming.LANGUAGE)
