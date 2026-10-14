@@ -15,6 +15,7 @@ class Incoming:
     COMMAND = (6, 26)
     COMPLETE_COMMAND = (28, 48)
     JOIN_ROOM = (5, 38)
+    ROOM_LIST = (26, 35)
     EMOTE = (8, 1)
     CROUCH = (4, 9)
 
@@ -59,6 +60,7 @@ class Outgoing:
 
     JOINED_ROOM = (5, 21)
     NEW_MAP = (5, 2)
+    ROOM_LIST = (26, 35)
     ROUND_COUNTER = (5, 1)
     PLAYER_LIST = (144, 1)
     PLAYER_JOINED = (144, 2)
