@@ -47,7 +47,7 @@ def stretch(client_hash: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac('sha256', client_hash.encode(), salt, PBKDF2_ROUNDS)
 
 
-class AccountStore:
+class Accounts:
     def __init__(self, path: str = DEFAULT_PATH):
         self.path = path
         with self._connect() as conn:
@@ -80,8 +80,10 @@ class AccountStore:
                 raise NameTaken(name)
             if email and conn.execute('SELECT 1 FROM accounts WHERE email = ?', (email,)).fetchone():
                 raise EmailTaken(email)
-            conn.execute('INSERT INTO accounts (name, email, salt, password, created) VALUES (?, ?, ?, ?, ?)',
-                         (name, email or None, salt, stretch(client_hash, salt), int(time.time())))
+            # explicit: older databases keep the previous starting balances as column defaults
+            conn.execute('INSERT INTO accounts (name, email, salt, password, created, shop_cheese, shop_fraise)'
+                         ' VALUES (?, ?, ?, ?, ?, ?, ?)', (name, email or None, salt, stretch(client_hash, salt),
+                                                          int(time.time()), STARTING_CHEESE, STARTING_FRAISE))
 
     def authenticate(self, login: str, client_hash: str) -> Optional[str]:
         """Account name when `login` (name or email) and the password match."""

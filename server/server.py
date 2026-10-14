@@ -13,7 +13,7 @@ import sys
 import handlers  # noqa: F401  (registers the packet handlers)
 from catalog import Catalog
 from player import Player
-from store import DEFAULT_PATH, AccountStore
+from accounts import DEFAULT_PATH, Accounts
 from world import World
 
 log = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ def main(argv=None) -> None:
     parser.add_argument('--db', default=DEFAULT_PATH, help='SQLite file for accounts (created on first use)')
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)
-    asyncio.run(serve(World(AccountStore(args.db), Catalog.load()), args.host, args.port))
+    asyncio.run(serve(World(Accounts(args.db), Catalog.load()), args.host, args.port))
 
 
 if __name__ == '__main__':

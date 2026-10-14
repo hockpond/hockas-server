@@ -6,15 +6,17 @@ The real server sends the shop catalog itself; we derive it from what the client
   count is the number of `Couleur<N>_<hex>` children (the same rule as AnimationLibrary.collectColorClips)
 - furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every fourrures/f<id>.swf
 - shaman object skins: every chamanes/o<base>,<skin>.swf
-Prices are not in any client file, so DEFAULT_PRICES below is our own choice.
+Prices come from server/shop_prices.json (tools/fetch_shop_prices.py).
 """
 import json, lzma, os, re, struct, zlib
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.environ.get('TFM_ASSETS', os.path.join(ROOT, '..', 'tfm-assets', 'assets'))
 LIBS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_bibliotheques')
 BANNERS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_transformice', 'x_banniere')
 OUT = os.path.join(ROOT, 'server', 'shop_catalog.json')
+PRICES = os.path.join(ROOT, 'server', 'shop_prices.json')
 BUILTIN_FUR_MAX = 217
 
 
@@ -155,7 +157,46 @@ def color_slots(sprites, char, seen=None):
     return count
 
 
-DEFAULT_PRICES = {'clothing': (200, 20), 'fur': (500, 50), 'shaman': (300, 30)}
+def shaman_item_id(base, skin):
+    return base * 10000 + skin + 10000 if skin > 99 else base * 100 + skin
+
+
+class Prices:
+    def __init__(self, known):
+        self.known = known
+        self.usual = {}
+        by_group, overall = {}, Counter()
+        for key, price in known.items():
+            if price is not None:
+                by_group.setdefault(key[0], Counter())[tuple(price)] += 1
+                overall[tuple(price)] += 1
+        for group, counts in by_group.items():
+            self.usual[group] = list(counts.most_common(1)[0][0])
+        self.overall = list(overall.most_common(1)[0][0])
+        self.guessed = []
+
+    def get(self, group, key):
+        if self.known.get(key) is not None:
+            return self.known[key]
+        self.guessed.append(key)
+        return self.usual.get(group, self.overall)
+
+
+def load_prices(path=PRICES):
+    with open(path) as f:
+        data = json.load(f)
+    clothing = {tuple(map(int, key.split('_'))): price for key, price in data['clothing'].items()}
+    shaman = {}
+    for key, price in data['shaman'].items():
+        item_id = int(key)
+        base = (item_id - 10000) // 10000 if item_id > 9999 else item_id // 100
+        skin = (item_id - 10000) % 10000 if item_id > 9999 else item_id % 100
+        shaman[(base, skin)] = price
+    return Prices(clothing), Prices(shaman)
+
+
+def priced(rows, prices):
+    return [[group, index, slots, *prices.get(group, (group, index))] for group, index, slots in rows]
 
 
 def build():
@@ -181,22 +222,22 @@ def build():
             classes, sprites = read_swf(os.path.join(LIBS, 'chamanes', f))
             slots = max([color_slots(sprites, c) for c in classes.values()] or [0])
             shaman.append([int(m[1]), int(m[2]), slots])
-    c, s = DEFAULT_PRICES['clothing']
-    fc, fs = DEFAULT_PRICES['fur']
-    sc, ss = DEFAULT_PRICES['shaman']
-    return {
-        'clothing': [[cat, idx, slots, c, s] for (cat, idx), slots in sorted(clothing.items())]
-                    + [[22, fur, 0, fc, fs] for fur in sorted(furs) if fur > 1],
-        'shaman': [[base, skin, slots, sc, ss] for base, skin, slots in sorted(shaman)],
+    clothing_prices, shaman_prices = load_prices()
+    catalog = {
+        'clothing': priced([[cat, idx, slots] for (cat, idx), slots in sorted(clothing.items())]
+                           + [[22, fur, 0] for fur in sorted(furs) if fur > 1], clothing_prices),
+        'shaman': priced([[base, skin, slots] for base, skin, slots in sorted(shaman)], shaman_prices),
         'banners': sorted(int(f[:-4]) for f in os.listdir(BANNERS) if f.endswith('.png') and f[:-4].isdigit()),
     }
+    return catalog, clothing_prices.guessed + shaman_prices.guessed
 
 
 def main():
-    catalog = build()
+    catalog, guessed = build()
     with open(OUT, 'w') as f:
         json.dump(catalog, f)
     print(f"{len(catalog['clothing'])} clothing/fur items, {len(catalog['shaman'])} shaman skins -> {OUT}")
+    print(f"{len(guessed)} items without an official price got their category's usual price")
 
 
 if __name__ == '__main__':
