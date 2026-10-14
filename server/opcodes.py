@@ -64,6 +64,8 @@ class Outgoing:
     MESSAGE = (6, 9)
     TRANSLATED_MESSAGE = (6, 20)
     INFO_WINDOW = (28, 46)
+    SERVER_SHUTDOWN = (28, 88)
+    CURRENCY_RECEIVED = (8, 50)
     PLAYER_SIZE = (5, 31)
     LINK_MICE = (5, 48)
     NAME_COLOR = (29, 4)

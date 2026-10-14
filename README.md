@@ -11,7 +11,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
   `server/shop_prices.json` (the only tool that goes online); run `build_shop_catalog.py` after it.
 - New accounts start with 0 cheese and 0 fraises; guests get 100 of each for their session.
 - `tools/set_role.py <account> [role ...]` gives staff roles (arbitre, moderator, admin, mapcrew, luateam, funcorp,
-  fashion_squad); no roles removes them. The player must log in again.
+  fashion_squad); no roles removes them. The player must log in again. In game, admins can use `/setrole`.
 
 ## Layout
 
@@ -20,7 +20,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `server.py` | entry point, CLI |
 | `protocol.py`, `opcodes.py` | wire format, packet codes |
 | `dispatch.py` | `@handles(code)` routing table |
-| `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands`, `moderation`, `funcorp` |
+| `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands`, `moderation`, `funcorp`, `admin` |
 | `world.py`, `room.py`, `player.py` | server state, round loop, connection |
 | `accounts.py` | SQLite account repository |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |

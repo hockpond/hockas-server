@@ -28,8 +28,8 @@ async def start(world: World, host: str = HOST, port: int = PORT) -> asyncio.Abs
 
 
 async def serve(world: World, host: str, port: int) -> None:
-    async with await start(world, host, port) as server:
-        await server.serve_forever()
+    async with await start(world, host, port):
+        await world.stopped.wait()
 
 
 def main(argv=None) -> None:
