@@ -24,6 +24,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `world.py`, `room.py`, `player.py` | server state, round loop, connection |
 | `accounts.py` | SQLite account repository |
 | `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
+| `maps.py` | Extracted maps (`maps/@code.xml`) loaded at startup; racing rotation |
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
 
@@ -34,5 +35,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 1. Open PowerShell **as administrator** in this folder and run `powershell -ExecutionPolicy Bypass -File tools\capture_maps.ps1` (uses Windows' built-in `pktmon`, nothing to install).
 2. Play the official game and load the maps you want (in your tribe house: `/np @code`). Vanilla maps carry no XML.
 3. Press Enter in PowerShell. Maps are saved as `maps/@<code>.xml`, with authors and categories in `maps/index.json`.
+
+The server loads `maps/` when it starts (restart it after extracting; `--maps` picks another folder). Racing rooms (`/racing`) play the racing maps (P17, P27, P37) with no shaman, 1-minute rounds, 4/3/2/1 points and a winner every 10 rounds; any extracted map loads anywhere with `/np @code`.
 
 Any pcap/pcapng works too (e.g. from Wireshark): `python tools/extract_maps.py capture.pcapng`.

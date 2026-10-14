@@ -26,6 +26,7 @@ def kill(player: Player, room: Room, death_type: int) -> None:
         return
     player.is_dead = True
     room.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_DIED, player.id, room.alive_count(), player.score, death_type))
+    room.hurry()
     room.end_round_if_everyone_done()
 
 
@@ -67,10 +68,11 @@ def on_entered_hole(player: Player, packet: PacketReader) -> None:
         player.send(Packet(Outgoing.CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
         if not player.is_guest:
             reward_cheese(player, first=place == 1)
-    player.score += HOLE_POINTS.get(place, OTHER_PLACE_POINTS)
+    player.score += room.hole_points(place, HOLE_POINTS, OTHER_PLACE_POINTS)
     centiseconds = int((time.monotonic() - room.round_started_at) * 100)
     room.broadcast(Packet(Outgoing.PLAYER_FINISHED).byte(hole_type).int(player.id).short(player.score).byte(place)
                    .short(min(centiseconds, 65535)))
+    room.hurry()
     room.end_round_if_everyone_done()
 
 
