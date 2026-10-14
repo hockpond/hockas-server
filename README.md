@@ -26,3 +26,13 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
+
+## Extracting maps
+
+`tools/extract_maps.py` pulls map XML out of a network capture of your own official-game connection: every new-map packet (`5,2`) carries the map's zlib-compressed XML, author and category.
+
+1. Open PowerShell **as administrator** in this folder and run `powershell -ExecutionPolicy Bypass -File tools\capture_maps.ps1` (uses Windows' built-in `pktmon`, nothing to install).
+2. Play the official game and load the maps you want (in your tribe house: `/np @code`). Vanilla maps carry no XML.
+3. Press Enter in PowerShell. Maps are saved as `maps/@<code>.xml`, with authors and categories in `maps/index.json`.
+
+Any pcap/pcapng works too (e.g. from Wireshark): `python tools/extract_maps.py capture.pcapng`.
