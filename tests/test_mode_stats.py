@@ -150,7 +150,7 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(126, badges)
         self.assertNotIn(122, badges)
         entries = [(profile.byte(), profile.int(), profile.int(), profile.short()) for _ in range(profile.byte())]
-        self.assertEqual(len(entries), 11)
+        self.assertEqual([entry[0] for entry in entries], [30, 31, 32, 33, 26, 27, 28, 29, 42, 43, 44])
         self.assertIn((32, 10000, 10000, 126), entries)
         self.assertIn((28, 5, 20000, 122), entries)
 
