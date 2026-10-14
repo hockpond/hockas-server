@@ -209,6 +209,13 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         states = [(p.bool(), p.bool(), p.int(), p.bool()) for p in self.packets(buyer, Outgoing.SHOP_PROMOTION)]
         self.assertEqual(sorted(state[3] for state in states), [False, True])
 
+    def test_relative_dates(self):
+        from fashion import parse_date
+        self.assertAlmostEqual(parse_date('+0'), time.time(), delta=5)
+        self.assertAlmostEqual(parse_date('+1440'), time.time() + DAY, delta=5)
+        self.assertIsNone(parse_date('+99999999'))
+        self.assertIsNone(parse_date('+x'))
+
     async def test_server_time_at_login(self):
         mouse = await self.connect('Mouse')
         self.assertAlmostEqual(self.packets(mouse, Outgoing.SERVER_TIME)[-1].int(), time.time(), delta=5)
