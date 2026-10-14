@@ -45,7 +45,7 @@ class RoomListTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(packet.byte(), 0)
             community, flag, name = packet.utf(), packet.utf(), packet.utf()
             rooms.append((name, packet.short(), packet.byte(), packet.bool(), packet.bool()))
-            self.assertEqual((community, flag), ('en', 'gb'))
+            self.assertEqual((community, flag), ('en', 'GB'))
         return modes, selected, rooms
 
     async def test_lists_rooms_of_the_mode(self):

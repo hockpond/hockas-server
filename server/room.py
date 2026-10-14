@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 from achievements import add_first, gain_xp, record_stats
 from funcorp import FunCorp
+import communities
 import maps
 from maps import RACING, VANILLA, CustomMap
 from progress import XP_PER_SURVIVAL
@@ -31,6 +32,7 @@ VANILLA_MAPS = range(0, 211)
 OFFICIAL_ROOM = re.compile(r'(vanilla|survivor|racing|bootcamp|defilante|music|village)?\d+', re.I)
 MODES = ('bootcamp', 'vanilla', 'survivor', 'racing', 'defilante')  # official priority when a name has several
 BAN_VOTES = 8
+INTERNATIONAL_FLAG = 'INT'
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
 BOOTCAMP_RESPAWN_SECONDS = 2
@@ -41,6 +43,7 @@ SURVIVOR_ALIVE_POINTS = 10
 class Room:
     def __init__(self, world: World, name: str):
         self.world, self.name = world, name
+        self.community, self.short_name = communities.split_room(name)
         self.players: List[Player] = []
         self.round_code = 0
         self.map_code = 0
@@ -64,11 +67,11 @@ class Room:
 
     @property
     def is_official(self) -> bool:
-        return OFFICIAL_ROOM.fullmatch(self.name.lstrip('*')) is not None
+        return OFFICIAL_ROOM.fullmatch(self.short_name.lstrip('*')) is not None
 
     @property
     def mode(self) -> str:
-        name = self.name.lower()
+        name = self.short_name.lower()
         return next((mode for mode in MODES if mode in name), 'normal')
 
     @property
@@ -100,7 +103,7 @@ class Room:
         return maps.round_seconds(self.map_category)
 
     def owner_name(self) -> Optional[str]:
-        match = re.fullmatch(r'\*?strm_(.+)', self.name, re.I)
+        match = re.fullmatch(r'\*?strm_(.+)', self.short_name, re.I)
         return name_key(match[1]) if match else None
 
     def is_banned(self, name: str) -> bool:
@@ -322,7 +325,8 @@ class Room:
         player.room = self
         player.reset_round_state()
         player.is_dead = len(self.players) > 1  # mid-round joiners spectate until the next round
-        player.send(Packet(Outgoing.JOINED_ROOM).bool(False).utf(self.name).utf(''))
+        flag = communities.flag(self.community) if self.community else INTERNATIONAL_FLAG
+        player.send(Packet(Outgoing.JOINED_ROOM).bool(self.is_official).utf(self.name).utf(flag))
         if len(self.players) == 1:
             if self.round_task.done():
                 self.round_task = asyncio.create_task(self.run_rounds())

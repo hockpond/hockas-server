@@ -58,7 +58,7 @@ class RotationTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_normal_rotation_order(self):
         await self.join('Mouse', 'rotation')
-        room = self.world.rooms['rotation']
+        room = self.world.rooms['en-rotation']
         room.rotation_slot = -1
         picked = [self.category(room, room.pick_map()) for _ in range(11)]
         self.assertIn(picked[0], (0, 1))
@@ -69,19 +69,19 @@ class RotationTest(unittest.IsolatedAsyncioTestCase):
         expected = {'bootcamp1': {3, 13}, 'survivor1': {10, 11, 24}, 'defilante1': {18}, 'vanilla1': {VANILLA}}
         for name, categories in expected.items():
             await self.join(name.title(), name)
-            room = self.world.rooms[name]
+            room = self.world.rooms['en-' + name]
             room.map_code = 0
             self.assertEqual({self.category(room, room.pick_map()) for _ in range(20)}, categories, name)
 
     async def test_empty_slot_falls_back_to_vanilla(self):
         self.world.maps = Maps({})
         await self.join('Mouse', 'empty')
-        room = self.world.rooms['empty']
+        room = self.world.rooms['en-empty']
         self.assertTrue(all(room.pick_map() in VANILLA_MAPS for _ in range(11)))
 
     async def test_shamans_and_round_time_follow_the_map(self):
         clients = [await self.join(name, 'shamans') for name in ('Aa', 'Bb', 'Cc')]
-        room = self.world.rooms['shamans']
+        room = self.world.rooms['en-shamans']
         for code, count, seconds in ((1108, 2, 120), (1107, 0, 120), (1104, 1, 120)):
             room.skip_to_map(code)
             await clients[0].settle()
@@ -93,7 +93,7 @@ class RotationTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_bootcamp_respawns_and_never_ends_early(self):
         client = await self.join('Mouse', 'bootcamp1')
-        room = self.world.rooms['bootcamp1']
+        room = self.world.rooms['en-bootcamp1']
         room.skip_to_map(1203)
         await client.settle()
         self.assertAlmostEqual(room.round_ends_at - time.monotonic(), 360, delta=2)

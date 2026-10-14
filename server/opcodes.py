@@ -1,6 +1,7 @@
 class Incoming:
     HANDSHAKE = (28, 1)
     LANGUAGE = (176, 1)
+    LANGUAGE_LIST = (176, 2)
     CLIENT_ERROR = (28, 4)
     LOGIN = (26, 8)
     CREATE_ACCOUNT = (26, 7)
@@ -57,6 +58,7 @@ class Outgoing:
     HANDSHAKE_OK = (26, 3)
     PING = (28, 6)
     LANGUAGE_OK = (176, 5)
+    LANGUAGE_LIST = (176, 6)
     LOGIN_OK = (26, 2)
     LOGIN_RESULT = (26, 12)
     CAPTCHA = (26, 20)
