@@ -127,7 +127,6 @@ def map_info(player: Player, argument: str) -> None:
         send_message(player, f'<V>Tigrounette<N> - <BL>{player.room.map_code}<N> - <V>Vanilla')
 
 
-@command('ban')
 def vote_ban(player: Player, argument: str) -> None:
     room = player.room
     target = room and next((p for p in room.players if p.name.lower() == argument.lower()), None)

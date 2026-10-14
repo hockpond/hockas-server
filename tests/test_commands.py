@@ -8,6 +8,7 @@ from opcodes import Incoming, Outgoing
 from protocol import PacketReader
 from roles import Role
 from server import start
+from translations import translate
 from world import World
 
 CATALOG = Catalog.load()
@@ -131,7 +132,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(crew, 'neige')
         self.assertIsNone(self.room_of('Crew').next_shaman)
         self.assertIs(self.room_of('Crew').sync_player, sync)
-        self.assertFalse([p for p in crew.received if (p[0], p[1]) in (Outgoing.TRANSLATED_MESSAGE, Outgoing.SNOW)])
+        self.assertFalse([p for p in crew.received if (p[0], p[1]) in (Outgoing.MESSAGE, Outgoing.SNOW)])
 
     async def test_sync(self):
         owner = await self.connect('Owner', room='*strm_owner', roles=[Role.MODERATOR])
@@ -143,30 +144,38 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f'\x08\x15\x01{other_id}', legacy)
         owner.received.clear()
         await self.command(owner, 'sy?')
-        reply = await owner.wait_for(Outgoing.TRANSLATED_MESSAGE)
-        reply.bool()
-        self.assertEqual(reply.utf(), '$SyncEnCours')
+        self.assertEqual((await owner.wait_for(Outgoing.MESSAGE)).utf(), '<BL>Current synchronizer:</BL>')
         self.assertIn('Other', (await owner.wait_for(Outgoing.MESSAGE)).utf())
+
+    async def test_profile_carries_the_staff_role_for_the_name_colour(self):
+        self.accounts.create('Offline', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Offline', [Role.FUNCORP, Role.MAPCREW])
+        viewer = await self.connect('Viewer')
+        await self.connect('Admin', roles=[Role.MODERATOR, Role.ADMIN])
+        for name, role in (('Admin', Role.ADMIN), ('Offline', Role.MAPCREW), ('Viewer', 0)):
+            await self.command(viewer, f'profil {name}')
+            profile = await viewer.wait_for(Outgoing.PROFILE)
+            profile.utf(), profile.int(), profile.int()
+            self.assertEqual(profile.byte(), role, name)
 
     async def test_commands_confirm_in_chat(self):
         modo = await self.connect('Modo', room='mine', roles=[Role.MODERATOR])
         other = await self.connect('Other', room='mine')
 
         async def last_translated(client):
-            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
-            reply.bool()
-            return reply.utf(), [reply.utf() for _ in range(reply.byte())]
+            return (await client.wait_for(Outgoing.MESSAGE)).utf()
 
         await self.command(modo, 'np @7')
         self.assertIn('@7', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(modo, 'npp @9')
-        self.assertEqual(await last_translated(other), ('$ProchaineCarteAvecInfo', ['@9']))
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAvecInfo', '@9') + '</BL>')
         await self.command(modo, 'npp')
-        self.assertEqual(await last_translated(other), ('$ProchaineCarteAleatoire', []))
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAleatoire') + '</BL>')
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), ('$ProchaineChamane', ['Other']))
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineChamane', 'Other') + '</BL>')
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), ('$PasProchaineChamane', ['Other']))
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'PasProchaineChamane', 'Other') + '</BL>')
+        modo.received.clear()
         await self.command(modo, 'neige')
         self.assertIn('Snow', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(modo, 'pw cheese')
@@ -174,12 +183,108 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(modo, 'pw')
         self.assertIn('password removed', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(other, 'ban modo')
-        self.assertIn('1/8', (await other.wait_for(Outgoing.MESSAGE)).utf())
+        await other.settle()
+        self.assertIn('<J>Vote to ban <V>Modo</V>: 1/8.', self.messages(other))
 
     async def test_game_mode_rooms(self):
         player = await self.connect('Mouse')
         await self.command(player, 'racing')
         self.assertEqual(self.room_of('Mouse').name, 'racing1')
+
+    def legacy(self, client: Client):
+        return [PacketReader(p[2:]).utf() for p in client.received if (p[0], p[1]) == Outgoing.LEGACY]
+
+    async def test_ban_kicks_blocks_login_and_unban(self):
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        target = await self.connect('Target')
+        await self.command(modo, 'ban target 2 spam')
+        self.assertIn('\x1a\x11\x01' + str(2 * 3600 * 1000) + '\x01spam', self.legacy(target))
+        self.assertIsNone(self.world.find_player('Target'))
+        async with Client(self.port) as again:
+            await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
+            await again.settle()
+            fields = self.legacy(again)[0].split('\x01')
+            self.assertEqual((fields[0], fields[2]), ('\x1a\x12', 'spam'))
+            self.assertGreater(int(fields[1]), 7000 * 1000)
+        await self.command(modo, 'unban target')
+        await self.connect('Target')
+        self.assertIsNotNone(self.world.find_player('Target'))
+
+    def messages(self, client: Client):
+        return [PacketReader(p[2:]).utf() for p in client.received if (p[0], p[1]) == Outgoing.MESSAGE]
+
+    async def test_ban_is_pink_for_the_room(self):
+        modo = await self.connect('Modo', room='a', roles=[Role.MODERATOR])
+        watcher = await self.connect('Watcher', room='b')
+        await self.connect('Target', room='b')
+        await self.command(modo, 'ban target 2 spam')
+        await watcher.settle()
+        pink = '<ROSE>Target was banned for 2 hour(s). Reason: spam</ROSE>'
+        self.assertIn(pink, self.messages(watcher))
+        self.assertIn(pink, self.messages(modo))
+
+    async def test_casier_opens_the_sanction_window(self):
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        self.accounts.create('Target', '', client_hash(PASSWORD))
+        await self.command(modo, 'mute target 3 insulting')
+        await self.command(modo, 'unmute target')
+        await self.command(modo, 'bandef target hack')
+        modo.received.clear()
+        await self.command(modo, 'casier target')
+        window = await modo.wait_for(Outgoing.INFO_WINDOW)
+        self.assertEqual((window.byte(), window.utf()), (0, 'casier'))
+        html = window.rest()[3:].decode()
+        self.assertIn('Sanction logs for <V>Target</V>', html)
+        running, past = html.split('Currently running sanctions:')[1].split('<br><br>', 1)
+        self.assertIn('BAN DEF</V></b> (offline) by <N>Modo</N> : <BL>hack', running)
+        self.assertIn('<G>- <b>MUTE 3h</b> (offline) by Modo : insulting<br>    Cancelled by Modo', past)
+
+    async def test_permanent_ban(self):
+        self.accounts.create('Target', '', client_hash(PASSWORD))
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        await self.command(modo, 'bandef target hack')
+        async with Client(self.port) as again:
+            await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
+            await again.settle()
+            self.assertEqual(self.legacy(again)[0], '\x1a\x12\x01hack')
+
+    async def test_mute_blocks_chat_until_unmute(self):
+        modo = await self.connect('Modo', room='room', roles=[Role.MODERATOR])
+        target = await self.connect('Target', room='room')
+        await self.command(modo, 'mute target 1 flood')
+        self.assertEqual((await target.wait_for(Outgoing.MESSAGE)).utf(),
+                         '<ROSE>You can not talk for 1 hours. Reason: flood</ROSE>')
+        self.assertEqual((await modo.wait_for(Outgoing.MESSAGE)).utf(),
+                         '<ROSE>Target can not speak for 1 hours. Reason: flood</ROSE>')
+        modo.received.clear()
+        target.received.clear()
+        await target.send(Incoming.CHAT, utf('hello'))
+        self.assertEqual((await target.wait_for(Outgoing.MESSAGE)).utf(), '<ROSE>You have been muted.</ROSE>')
+        self.assertFalse([p for p in modo.received if (p[0], p[1]) in (Outgoing.CHAT_MESSAGE, Outgoing.MESSAGE)])
+        await self.command(modo, 'unmute target')
+        await target.send(Incoming.CHAT, utf('hello'))
+        await modo.wait_for(Outgoing.CHAT_MESSAGE)
+        self.assertEqual([s.kind for s in self.accounts.sanctions('Target')], ['mute'])
+
+    async def test_lookups_and_kick(self):
+        modo = await self.connect('Modo', room='here', roles=[Role.ARBITRE])
+        await self.connect('Target', room='there')
+        await self.command(modo, 'chercher target')
+        self.assertIn('there', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'join target')
+        self.assertEqual(self.room_of('Modo').name, 'there')
+        await self.command(modo, 'lsroom')
+        self.assertIn('Target', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'kick target')
+        self.assertIsNone(self.world.find_player('Target'))
+
+    async def test_players_cant_use_staff_commands(self):
+        player = await self.connect('Mouse')
+        await self.connect('Target')
+        await self.command(player, 'kick target')
+        await self.command(player, 'mute target 1 x')
+        self.assertIsNotNone(self.world.find_player('Target'))
+        self.assertIsNone(self.accounts.active_sanction('Target', 'mute'))
 
 
 if __name__ == '__main__':

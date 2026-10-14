@@ -60,6 +60,7 @@ class Outgoing:
     CHAT_MESSAGE = (6, 6)
     MESSAGE = (6, 9)
     TRANSLATED_MESSAGE = (6, 20)
+    INFO_WINDOW = (28, 46)
     PLAYER_EMOTE = (8, 1)
     PLAYER_CROUCH = (4, 9)
 
@@ -83,6 +84,8 @@ class Outgoing:
     LEGACY_PLAYER_LEFT = (8, 7)
     LEGACY_TITLE_UNLOCKED = (8, 14)
     LEGACY_SYNC = (8, 21)
+    LEGACY_BANNED = (26, 17)
+    LEGACY_BANNED_AT_LOGIN = (26, 18)
 
     ROOM_PASSWORD = (5, 39)
     SNOW = (5, 23)
