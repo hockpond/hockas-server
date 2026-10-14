@@ -38,4 +38,6 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 
 The server loads `maps/` when it starts (restart it after extracting; `--maps` picks another folder). Racing rooms (`/racing`) play the racing maps (P17, P27, P37) with no shaman, 1-minute rounds, 4/3/2/1 points and a winner every 10 rounds; any extracted map loads anywhere with `/np @code`.
 
+To collect many maps without waiting for rounds: in the game type `/sala racing` once, then run `python tools/auto_rejoin.py` (default every 3.5 s for 30 min; `--every`, `--minutes`). It presses Enter, Up, Up, Enter in the game window so you hop to a new room each time; switch windows to pause, Esc to stop.
+
 Any pcap/pcapng works too (e.g. from Wireshark): `python tools/extract_maps.py capture.pcapng`.
