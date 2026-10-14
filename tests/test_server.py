@@ -4,7 +4,7 @@ import unittest
 import support
 from support import Client, block, client_hash, utf
 from catalog import Catalog
-from opcodes import Incoming, LoginResult, Outgoing
+from opcodes import Incoming, LoginResult, Outgoing, Tribulle
 from server import start
 from store import AccountStore
 from world import World
@@ -15,6 +15,19 @@ PASSWORD = 'not-a-real-password'
 
 def login_body(name: str, password: str = '') -> bytes:
     return block(utf(name) + b'\x2e' + utf(client_hash(password) if password else '') + utf('') + utf(''))
+
+
+def change_gender_body(sequence: int, gender: int) -> bytes:
+    """What the profile's gender radio buttons send (client: V_ST_ChangerDeGenre in OutTribulleLegacyPacket)."""
+    return Tribulle.CHANGE_GENDER.to_bytes(2, 'big') + sequence.to_bytes(4, 'big') + gender.to_bytes(4, 'big')
+
+
+async def next_tribulle(client: Client, code: int):
+    """Next 60,1 packet carrying tribulle `code`, as a reader positioned after the code."""
+    while True:
+        packet = await client.wait_for(Outgoing.TRIBULLE)
+        if packet.short() == code:
+            return packet
 
 
 class ServerTest(unittest.IsolatedAsyncioTestCase):
@@ -108,6 +121,50 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(item_id, dict(account.items['clothing']))
         self.assertLess(account.shop_cheese, 5000)
         self.assertNotEqual(account.items['look'], '1;0,0,0,0,0,0,0,0,0,0,0,0')
+
+    async def test_gender_is_saved_and_sent_back_at_login(self):
+        async with Client(self.port) as client:
+            await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.TRIBULLE, change_gender_body(7, 2))
+            result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
+            self.assertEqual((result.int(), result.byte()), (7, Tribulle.SUCCESS))
+            changed = await next_tribulle(client, Tribulle.GENDER_CHANGED)
+            self.assertEqual((changed.utf(), changed.int()), ('Mouse', 2))
+            info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
+            info.take(12)  # sequence, id, avatar
+            self.assertEqual(info.int(), 2)
+        self.assertEqual(self.store.get('Mouse').gender, 2)
+
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
+            info = await next_tribulle(client, Tribulle.USER_GAME_INFO)
+            info.take(12)
+            self.assertEqual(info.int(), 2)
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.COMMAND, utf('profil'))
+            profile = await client.wait_for(Outgoing.PROFILE)
+            profile.utf(), profile.take(9)  # id, created, role
+            self.assertEqual(profile.byte(), 2)
+
+    async def test_invalid_gender_is_refused(self):
+        async with Client(self.port) as client:
+            await self.register(client, 'Mouse')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.TRIBULLE, change_gender_body(1, 9))
+            result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
+            self.assertEqual((result.int(), result.byte()), (1, Tribulle.INVALID_ID))
+        self.assertEqual(self.store.get('Mouse').gender, 0)
+
+    async def test_guest_gender_lasts_the_session_only(self):
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse'))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.TRIBULLE, change_gender_body(1, 1))
+            result = await next_tribulle(client, Tribulle.CHANGE_GENDER_RESULT)
+            self.assertEqual((result.int(), result.byte()), (1, Tribulle.SUCCESS))
+            self.assertEqual(self.world.find_player('*Mouse').gender, 1)
+        self.assertIsNone(self.store.get('*Mouse'))
 
 
 if __name__ == '__main__':
