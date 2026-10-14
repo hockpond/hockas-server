@@ -31,6 +31,8 @@ class Incoming:
     BUY_BANNER = (149, 33)
     EQUIP_BANNER = (149, 32)
 
+    TRIBULLE = (60, 1)            # short tribulle code + body (client: OutTribulleLegacyPacket)
+
     UNLOGGED = frozenset({(26, 26), MOVEMENT, (8, 30), (26, 13), (100, 2), LOGIN, CREATE_ACCOUNT})
 
 
@@ -78,6 +80,19 @@ class Outgoing:
     LEGACY_PLAYER_DIED = (8, 5)
     LEGACY_PLAYER_LEFT = (8, 7)
     LEGACY_TITLE_UNLOCKED = (8, 14)
+
+    TRIBULLE = (60, 1)            # short tribulle code + body (client: PacketHandler 60,1 -> LegacyTribulleProtocol)
+
+
+class Tribulle:
+    """Codes inside packet 60,1 (client: LegacyTribulleProtocol)."""
+    CHANGE_GENDER = 157           # in: int sequence, int gender
+    CHANGE_GENDER_RESULT = 158    # out: int sequence, byte result
+    GENDER_CHANGED = 159          # out: utf name, int gender
+    USER_GAME_INFO = 166          # out: int sequence, int id, int avatar, int gender, int spouse id, utf spouse
+
+    SUCCESS = 0                   # V_NT_ErreurTribulle.SUCCES
+    INVALID_ID = 10               # V_NT_ErreurTribulle.ID_INVALIDE
 
 
 class LoginResult:

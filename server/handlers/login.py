@@ -9,6 +9,7 @@ import captcha
 from dispatch import handles
 from handlers.progression import send_level, send_skills
 from handlers.shop import send_fur_preload
+from handlers.tribulle import send_user_game_info
 from inventory import Inventory
 from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
@@ -54,8 +55,10 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         assert account is not None
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
+        player.gender = account.gender
     player.send(Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(0).byte(0).int(player.id)
                 .bool(registered).byte(0).bool(False).short(0).short(0))
+    send_user_game_info(player)
     player.send(Packet(Outgoing.UNLOCKED_EMOJIS).varint(0))
     send_fur_preload(player)
     if registered:

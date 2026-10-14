@@ -36,7 +36,7 @@ class AccountStoreTest(unittest.TestCase):
         self.assertEqual(account.name, 'Mouse')
         self.assertEqual((account.cheese, account.firsts, account.xp, account.title), (0, 0, 0, 0))
         self.assertEqual((account.shop_cheese, account.shop_fraise), (STARTING_CHEESE, STARTING_FRAISE))
-        self.assertEqual((account.items, account.skills), ({}, {}))
+        self.assertEqual((account.items, account.skills, account.gender), ({}, {}, 0))
         self.assertGreater(account.created, 1_700_000_000)
         self.assertIsNone(self.store.get('nobody'))
 
@@ -48,9 +48,10 @@ class AccountStoreTest(unittest.TestCase):
         self.store.save_inventory('mouse', 12, 3, {'fur': 7})
         self.store.save_skills('Mouse', {3: 2})
         self.store.set_title('Mouse', 5)
+        self.store.set_gender('mouse', 1)
         account = self.store.get('Mouse')
         self.assertEqual((account.shop_cheese, account.shop_fraise, account.items), (12, 3, {'fur': 7}))
-        self.assertEqual((account.skills, account.title), ({3: 2}, 5))
+        self.assertEqual((account.skills, account.title, account.gender), ({3: 2}, 5, 1))
 
 
 class MigrationTest(unittest.TestCase):
@@ -63,6 +64,7 @@ class MigrationTest(unittest.TestCase):
         account = AccountStore(path).get('Old')
         self.assertGreater(account.created, 1_700_000_000)
         self.assertEqual((account.shop_cheese, account.items, account.skills), (STARTING_CHEESE, {}, {}))
+        self.assertEqual(account.gender, 0)
 
 
 if __name__ == '__main__':
