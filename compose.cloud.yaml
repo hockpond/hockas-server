@@ -1,0 +1,43 @@
+# Internet-facing overlay (OCI VM, see hockpond/tfm-infra):
+#   TFM_GAME_BIND=0.0.0.0 TFM_DATA=/srv/tfm/server TFM_CERTS=/srv/tfm/certs TFM_HOSTNAME=<dns> #   docker compose -f compose.yaml -f compose.cloud.yaml up -d --build --wait
+# The game listens on 11801 (TLS, private CA); Caddy serves the assets over HTTPS with a Let's Encrypt
+# certificate on 443 (80 only for the ACME challenge and the redirect). The asset server stays on loopback.
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    environment:
+      TFM_HOSTNAME: ${TFM_HOSTNAME:?set TFM_HOSTNAME to the server's DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./deploy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+      - type: bind
+        source: ${TFM_CADDY_DATA:-/srv/tfm/caddy}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: volume
+        target: /config
+    depends_on:
+      assets:
+        condition: service_healthy
