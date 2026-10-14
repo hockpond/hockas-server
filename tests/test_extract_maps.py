@@ -1,11 +1,14 @@
 import os
+import sqlite3
 import struct
 import tempfile
 import unittest
 import zlib
+from contextlib import closing
 
 import support  # noqa: F401
 import extract_maps
+from maps import Maps
 from protocol import Packet, frame
 
 SERVER, CLIENT = bytes([1, 2, 3, 4]), bytes([192, 168, 0, 2])
@@ -67,15 +70,17 @@ class ExtractMapsTest(unittest.TestCase):
             self.assertEqual((found.xml, found.author, found.category), (XML, 'Hockpond#0000', 17))
             self.assertIn('1600', maps[123].xml)
 
-    def test_saves_xml_and_index(self):
-        out = os.path.join(self.directory, 'maps')
+    def test_saves_into_the_database(self):
+        db = os.path.join(self.directory, 'server.db')
         maps = extract_maps.extract(self.capture(pcap(self.frames)))
-        self.assertEqual(extract_maps.save(maps, out), [123, 999, 7654321])
-        self.assertEqual(extract_maps.save(maps, out), [])
-        with open(os.path.join(out, '@7654321.xml'), encoding='utf-8') as f:
-            self.assertEqual(f.read(), XML)
-        with open(os.path.join(out, 'index.json'), encoding='utf-8') as f:
-            self.assertIn('"author": "Tig"', f.read())
+        self.assertEqual(extract_maps.save(maps, db), [123, 999, 7654321])
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("UPDATE maps SET author = 'Owner#0001'")
+        self.assertEqual(extract_maps.save(maps, db), [])
+        loaded = Maps.load(db)
+        self.assertEqual(sorted(loaded.by_code), [123, 999, 7654321])
+        self.assertEqual((loaded.get(7654321).xml, loaded.get(7654321).author, loaded.get(7654321).category),
+                         (XML, 'Owner#0001', 17))
 
     def test_gap_in_capture(self):
         stream = new_map(1, XML, 'A', 0) + new_map(2, XML, 'B', 0)
