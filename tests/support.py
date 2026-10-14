@@ -12,8 +12,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'server'))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
+import accounts  # noqa: E402
 import captcha  # noqa: E402
 from protocol import PacketReader, encode_varint  # noqa: E402
+
+TAG = 1234
+accounts.random_tag = lambda: TAG
 
 CLIENT_SALT = bytes(b & 0xFF for b in [-9, 26, -90, -34, -113, 23, 118, -88, 3, -99, 50, -72, -95, 86, -78, -87, 62,
                                        -35, 67, -99, -59, -35, -50, 86, -45, -73, -92, 5, 74, 13, 8, -80])

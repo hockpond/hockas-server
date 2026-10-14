@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 from accounts import ContactInfo
 from opcodes import Outgoing, Tribulle
 from protocol import Packet, PacketReader
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -123,8 +124,8 @@ def names(packet: Packet, values: List[str]) -> Packet:
 
 def mutual_online_friends(player: Player) -> List[Player]:
     world = player.world
-    friends = {name.lower() for name in world.accounts.contacts(FRIENDS, player.name)}
-    online = (world.find_player(name) for name in world.accounts.followers(player.name) if name.lower() in friends)
+    friends = {name_key(name) for name in world.accounts.contacts(FRIENDS, player.name)}
+    online = (world.find_player(name) for name in world.accounts.followers(player.name) if name_key(name) in friends)
     return [friend for friend in online if friend]
 
 
@@ -192,7 +193,7 @@ def add_friend(player: Player, sequence: int, name: str) -> None:
     accounts = player.world.accounts
     info = accounts.contact_info(name)
     outcome = (Tribulle.UNKNOWN_PLAYER if not info else
-               Tribulle.IMPOSSIBLE if not is_registered(player) or info.name.lower() == player.name.lower()
+               Tribulle.IMPOSSIBLE if not is_registered(player) or name_key(info.name) == name_key(player.name)
                or accounts.has_contact(FRIENDS, player.name, info.name) else
                Tribulle.LIMIT_REACHED if len(accounts.contacts(FRIENDS, player.name)) >= MAX_CONTACTS else
                Tribulle.SUCCESS)
@@ -225,7 +226,7 @@ def add_ignore(player: Player, sequence: int, name: str) -> None:
     accounts = player.world.accounts
     info = accounts.contact_info(name)
     outcome = (Tribulle.UNKNOWN_PLAYER if not info else
-               Tribulle.IMPOSSIBLE if not is_registered(player) or info.name.lower() == player.name.lower()
+               Tribulle.IMPOSSIBLE if not is_registered(player) or name_key(info.name) == name_key(player.name)
                or accounts.has_contact(IGNORES, player.name, info.name) else
                Tribulle.LIMIT_REACHED if len(accounts.contacts(IGNORES, player.name)) >= MAX_CONTACTS else
                Tribulle.SUCCESS)

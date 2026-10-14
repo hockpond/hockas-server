@@ -109,7 +109,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         target = await self.connect('Target', room='*strm_owner')
         await self.command(owner, 'ban target')
         message = await owner.wait_for(Outgoing.MESSAGE)
-        self.assertIn('Target o/', message.utf())
+        self.assertIn('Target#1234 o/', message.utf())
         self.assertNotEqual(self.room_of('Target').name, '*strm_owner')
         await target.send(Incoming.JOIN_ROOM, join_body('*strm_owner'))
         await target.settle()
@@ -174,9 +174,9 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(modo, 'npp')
         self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAleatoire') + '</BL>')
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineChamane', 'Other') + '</BL>')
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineChamane', 'Other#1234') + '</BL>')
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'PasProchaineChamane', 'Other') + '</BL>')
+        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'PasProchaineChamane', 'Other#1234') + '</BL>')
         modo.received.clear()
         await self.command(modo, 'neige')
         self.assertIn('Snow', (await modo.wait_for(Outgoing.MESSAGE)).utf())
@@ -186,7 +186,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('password removed', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(other, 'ban modo')
         await other.settle()
-        self.assertIn('<J>Vote to ban <V>Modo</V>: 1/8.', self.messages(other))
+        self.assertIn('<J>Vote to ban <V>Modo#0010</V>: 1/8.', self.messages(other))
 
     async def test_funcorp_needs_the_role_and_the_mode(self):
         player = await self.connect('Mouse', room='fun')
@@ -197,7 +197,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<R>Turn on the FunCorp mode first with /funcorp.', self.messages(fc))
         await self.command(fc, 'funcorp')
         self.assertTrue(self.room_of('Fc').funcorp.active)
-        self.assertIn('<BL>' + translate('en', 'FunCorpActiveAvecMembres', 'Fc') + '</BL>', self.messages(player))
+        self.assertIn('<BL>' + translate('en', 'FunCorpActiveAvecMembres', 'Fc#1234') + '</BL>', self.messages(player))
 
     async def test_funcorp_effects(self):
         fc = await self.connect('Fc', room='fun', roles=[Role.FUNCORP])
@@ -210,7 +210,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(fc, 'changesize mouse 2.5')
         size = await mouse.wait_for(Outgoing.PLAYER_SIZE)
         self.assertEqual((size.int(), size.short()), (mouse_id, 250))
-        self.assertIn('<J>Size of <V>Mouse</V> set to <BL>2.5</BL>.', self.messages(fc))
+        self.assertIn('<J>Size of <V>Mouse#1234</V> set to <BL>2.5</BL>.', self.messages(fc))
 
         await self.command(fc, 'colornick * ff0000')
         colors = {(c.int(), c.int()) for c in [await mouse.wait_for(Outgoing.NAME_COLOR) for _ in range(2)]}
@@ -238,7 +238,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(fc, 'funcorp')
         self.assertFalse(room.funcorp.active)
         self.assertFalse(room.funcorp.effects)
-        self.assertEqual(self.world.find_player('Mouse').display_name, 'Mouse')
+        self.assertEqual(self.world.find_player('Mouse').display_name, 'Mouse#1234')
         self.assertFalse((await mouse.wait_for(Outgoing.MEEP)).bool())
 
     async def test_meep_and_transform_only_when_given(self):
@@ -279,7 +279,7 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(admin, 'respawn other')
         self.assertFalse(other.is_dead)
         joined = await admin.wait_for(Outgoing.PLAYER_JOINED)
-        self.assertEqual(joined.utf(), 'Other')
+        self.assertEqual(joined.utf(), 'Other#1234')
 
     async def test_set_role_and_give_currency(self):
         admin = await self.connect('Admin', roles=[Role.ADMIN])
@@ -384,8 +384,8 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         html = window.rest()[3:].decode()
         self.assertIn('Sanction logs for <V>Target</V>', html)
         running, past = html.split('Currently running sanctions:')[1].split('<br><br>', 1)
-        self.assertIn('BAN DEF</V></b> (offline) by <N>Modo</N> : <BL>hack', running)
-        self.assertIn('<G>- <b>MUTE 3h</b> (offline) by Modo : insulting<br>    Cancelled by Modo', past)
+        self.assertIn('BAN DEF</V></b> (offline) by <N>Modo#0010</N> : <BL>hack', running)
+        self.assertIn('<G>- <b>MUTE 3h</b> (offline) by Modo#0010 : insulting<br>    Cancelled by Modo#0010', past)
 
     async def test_permanent_ban(self):
         self.accounts.create('Target', '', client_hash(PASSWORD))

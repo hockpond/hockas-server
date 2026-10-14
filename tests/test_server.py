@@ -74,11 +74,23 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.LOGIN, login_body('mouse', PASSWORD))
             ok = await client.wait_for(Outgoing.LOGIN_OK)
             ok.int()
-            self.assertEqual(ok.utf(), 'Mouse')
+            self.assertEqual(ok.utf(), 'Mouse#1234')
             async with Client(self.port) as second:
                 await second.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
                 result = await second.wait_for(Outgoing.LOGIN_RESULT)
                 self.assertEqual(result.byte(), LoginResult.ALREADY_CONNECTED)
+
+    async def test_staff_tag_replaces_the_account_tag(self):
+        self.accounts.create('Boss', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Boss', [Role.MAPCREW, Role.ADMIN])
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Boss#0001', PASSWORD))
+            ok = await client.wait_for(Outgoing.LOGIN_OK)
+            ok.int()
+            self.assertEqual(ok.utf(), 'Boss#0001')
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.COMMAND, utf('profil boss#0001'))
+            self.assertEqual((await client.wait_for(Outgoing.PROFILE)).utf(), 'Boss#0001')
 
     async def test_skills_arrive_before_level(self):
         async with Client(self.port) as client:
@@ -112,7 +124,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             gain = await client.wait_for(Outgoing.CURRENCY_GAIN)
             self.assertEqual((gain.byte(), gain.byte()), (0, 1))
             await client.send(Incoming.COMMAND, utf('profil'))
-            self.assertEqual((await client.wait_for(Outgoing.PROFILE)).utf(), 'Mouse')
+            self.assertEqual((await client.wait_for(Outgoing.PROFILE)).utf(), 'Mouse#1234')
         account = self.accounts.get('Mouse')
         self.assertEqual((account.cheese, account.firsts, account.xp), (1, 1, 20))
         self.assertEqual(account.shop_cheese, 1)

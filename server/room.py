@@ -13,6 +13,7 @@ from maps import RACING, VANILLA, CustomMap
 from messages import broadcast_translated
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -84,14 +85,14 @@ class Room:
 
     def owner_name(self) -> Optional[str]:
         match = re.fullmatch(r'\*?strm_(.+)', self.name, re.I)
-        return match[1].lower() if match else None
+        return name_key(match[1]) if match else None
 
     def is_banned(self, name: str) -> bool:
-        return self.banned_until.get(name.lower(), 0) > time.monotonic()
+        return self.banned_until.get(name_key(name), 0) > time.monotonic()
 
     def ban(self, name: str) -> None:
-        self.banned_until[name.lower()] = time.monotonic() + BAN_SECONDS
-        self.ban_votes.pop(name.lower(), None)
+        self.banned_until[name_key(name)] = time.monotonic() + BAN_SECONDS
+        self.ban_votes.pop(name_key(name), None)
 
     def broadcast(self, packet: Packet, except_player: Optional[Player] = None) -> None:
         for player in self.players:
@@ -196,7 +197,7 @@ class Room:
         self.round_over.clear()
         for player in self.players:
             player.reset_round_state()
-        chosen = next((p for p in self.players if p.name.lower() == (self.next_shaman or '').lower()), None)
+        chosen = next((p for p in self.players if name_key(p.name) == name_key(self.next_shaman or '')), None)
         self.next_shaman = None
         self.pick_shamans(chosen)
         if self.sync_player not in self.players:
@@ -246,7 +247,7 @@ class Room:
 
     def add_player(self, player: Player) -> None:
         if self.creator is None:
-            self.creator = player.name.lower()
+            self.creator = name_key(player.name)
         self.players.append(player)
         player.room = self
         player.reset_round_state()

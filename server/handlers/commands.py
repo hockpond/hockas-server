@@ -14,6 +14,7 @@ from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader
 from roles import Role
 from room import BAN_VOTES
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -78,7 +79,7 @@ def choose_shaman(player: Player, argument: str) -> None:
     room = player.room
     if not (room and argument):
         return
-    target = next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    target = next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
     if not target:
         return send_message(player, f'<R>{argument} is not in this room.')
     if room.next_shaman == target.name:
@@ -94,7 +95,7 @@ def choose_sync(player: Player, argument: str) -> None:
     room = player.room
     if not room:
         return
-    target = next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    target = next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
     room.set_sync(target or room.players[0])
     send_translated(player, 'NouveauSync')
     send_message(player, '<BV>' + room.sync_player.name)
@@ -119,7 +120,7 @@ def room_password(player: Player, argument: str) -> None:
     room = player.room
     if not room:
         return
-    if room.is_official or not (room.creator == player.name.lower() or player.has_role(*STAFF)):
+    if room.is_official or not (room.creator == name_key(player.name) or player.has_role(*STAFF)):
         return send_message(player, "<R>You can't set a password on this room.")
     room.password = argument
     send_message(player, '<J>Room password set.' if argument else '<J>Room password removed.')
@@ -133,14 +134,14 @@ def map_info(player: Player, argument: str) -> None:
 
 def vote_ban(player: Player, argument: str) -> None:
     room = player.room
-    target = room and next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    target = room and next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
     if not target or target is player or player.is_guest:
         return
-    if room.owner_name() == player.name.lower():
+    if room.owner_name() == name_key(player.name):
         votes_needed = 1
     else:
         votes_needed = BAN_VOTES
-    voters = room.ban_votes.setdefault(target.name.lower(), set())
+    voters = room.ban_votes.setdefault(name_key(target.name), set())
     voters.add(player.name.lower())
     if len(voters) < votes_needed:
         send_message(player, f'<J>Vote to ban <V>{target.name}</V>: {len(voters)}/{votes_needed}.')
