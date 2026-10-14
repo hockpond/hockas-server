@@ -24,7 +24,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `world.py`, `room.py`, `player.py` | server state, round loop, connection |
 | `accounts.py` | SQLite account repository |
 | `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
-| `maps.py` | Extracted maps (`maps/@code.xml`) loaded at startup; racing rotation |
+| `maps.py` | Extracted maps (`maps` table in the database) loaded at startup; rotations |
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
 
@@ -34,9 +34,9 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 
 1. Open PowerShell **as administrator** in this folder and run `powershell -ExecutionPolicy Bypass -File tools\capture_maps.ps1` (uses Windows' built-in `pktmon`, nothing to install).
 2. Play the official game and load the maps you want (in your tribe house: `/np @code`). Vanilla maps carry no XML.
-3. Press Enter in PowerShell. Maps are saved as `maps/@<code>.xml`, with authors and categories in `maps/index.json`.
+3. Press Enter in PowerShell. Maps are saved in the `maps` table of `server/accounts.db` (XML, author, category). A map captured again keeps the author it already has.
 
-The server loads `maps/` when it starts (restart it after extracting; `--maps` picks another folder). Each mode plays its official rotation (from the Transformice wiki), using extracted maps and falling back to vanilla when a category has none: normal rooms go P0/P1 → vanilla → P4 → P9 → P5 → P0/P1 → vanilla → P8 → P6 → P7 → P66; `vanilla` vanilla only; `racing` P17 (plus P27/P37/P38); `bootcamp` P3/P13; `survivor` P10/P11/P24; `defilante` P18. The map's category sets the shamans (none for P3/P7/P11/P13/P17/P18, two for P8/P24) and round time (racing 1 min, survivor 1:30, bootcamp 6 min with respawn after 2 s, others 2 min). Racing also has 4/3/2/1 points and a winner every 10 rounds. Any extracted map loads anywhere with `/np @code`.
+The server loads the `maps` table when it starts (restart it after extracting; `--db` picks another database). Each mode plays its official rotation (from the Transformice wiki), using extracted maps and falling back to vanilla when a category has none: normal rooms go P0/P1 → vanilla → P4 → P9 → P5 → P0/P1 → vanilla → P8 → P6 → P7 → P66; `vanilla` vanilla only; `racing` P17 (plus P27/P37/P38); `bootcamp` P3/P13; `survivor` P10/P11/P24; `defilante` P18. The map's category sets the shamans (none for P3/P7/P11/P13/P17/P18, two for P8/P24) and round time (racing 1 min, survivor 1:30, bootcamp 6 min with respawn after 2 s, others 2 min). Racing also has 4/3/2/1 points and a winner every 10 rounds. Any extracted map loads anywhere with `/np @code`.
 
 To collect many maps without waiting for rounds: in the game type `/sala racing` once, then run `python tools/auto_rejoin.py` (default every 2 s for 30 min; `--every`, `--minutes`). It presses Enter, Up, Up, Enter in the game window so you hop to a new room each time; switch windows to pause, Esc to stop.
 
