@@ -93,7 +93,7 @@ def on_chat(player: Player, packet: PacketReader) -> None:
         send_translated(player, 'chat.message.erreurMute', color=PINK)
         return
     if message and player.room:
-        player.room.broadcast(Packet(Outgoing.CHAT_MESSAGE).utf(player.name).utf(message).bool(False))
+        player.room.broadcast(Packet(Outgoing.CHAT_MESSAGE).utf(player.display_name).utf(message).bool(False))
 
 
 @handles(Incoming.JOIN_ROOM)

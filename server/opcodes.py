@@ -33,6 +33,9 @@ class Incoming:
 
     TRIBULLE = (60, 1)
 
+    MEEP = (8, 39)
+    TRANSFORM = (27, 11)
+
     UNLOGGED = frozenset({(26, 26), MOVEMENT, (8, 30), (26, 13), (100, 2), LOGIN, CREATE_ACCOUNT})
 
 
@@ -61,6 +64,13 @@ class Outgoing:
     MESSAGE = (6, 9)
     TRANSLATED_MESSAGE = (6, 20)
     INFO_WINDOW = (28, 46)
+    PLAYER_SIZE = (5, 31)
+    LINK_MICE = (5, 48)
+    NAME_COLOR = (29, 4)
+    MEEP = (8, 39)
+    MEEP_EXPLOSION = (8, 38)
+    TRANSFORMATIONS = (27, 10)
+    TRANSFORM = (27, 11)
     PLAYER_EMOTE = (8, 1)
     PLAYER_CROUCH = (4, 9)
 
