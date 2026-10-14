@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+.dockerignore
+Dockerfile
+compose.yaml
+**/__pycache__
+**/*.pyc
+server/*.db
+server/*.db-journal
+maps/
+*.md
+.DS_Store

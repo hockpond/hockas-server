@@ -120,7 +120,8 @@ class Player:
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
         finally:
-            log.info('%s disconnected', self.name)
+            if self.room:
+                log.info('%s disconnected', self.name)
             self.writer.close()
             if not self.is_guest:
                 self.world.accounts.add_playtime(self.name, self.session_seconds())

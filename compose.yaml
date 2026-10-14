@@ -1,0 +1,47 @@
+# Both servers in containers, next to the sibling checkout ../tfm-assets:
+#   docker compose up -d --build --wait     (or from tfm-client: ./run.sh --docker)
+#   docker compose logs -f game
+#   docker compose down
+# The game server uses the same server/accounts.db (accounts and maps) as the non-Docker run.
+name: tfm
+
+x-hardening: &hardening
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  game:
+    <<: *hardening
+    build:
+      context: .
+      target: runtime
+      additional_contexts:
+        assets: ${TFM_ASSETS:-../tfm-assets}/assets
+    image: tfm-server:local
+    ports:
+      - "127.0.0.1:11801:11801"
+    volumes:
+      - type: bind
+        source: ./server
+        target: /data
+        bind:
+          create_host_path: false
+    depends_on:
+      assets:
+        condition: service_healthy
+
+  assets:
+    <<: *hardening
+    build:
+      context: ${TFM_ASSETS:-../tfm-assets}
+      target: runtime
+    image: tfm-assets:local
+    ports:
+      - "127.0.0.1:8801:8801"

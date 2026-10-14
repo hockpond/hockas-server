@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import signal
 import sys
 
 import handlers  # noqa: F401  (registers the packet handlers)
@@ -29,8 +30,17 @@ async def start(world: World, host: str = HOST, port: int = PORT) -> asyncio.Abs
 
 
 async def serve(world: World, host: str, port: int) -> None:
+    loop = asyncio.get_running_loop()
+    for stop_signal in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(stop_signal, world.stopped.set)
+        except (NotImplementedError, RuntimeError):
+            pass  # Windows: Ctrl+C still ends the process
     async with await start(world, host, port):
         await world.stopped.wait()
+        for player in list(world.players()):
+            player.writer.close()
+    log.info('stopped')
 
 
 def main(argv=None) -> None:
