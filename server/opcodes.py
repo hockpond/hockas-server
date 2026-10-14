@@ -83,6 +83,8 @@ class Outgoing:
     LEGACY_PLAYER_LEFT = (8, 7)
     LEGACY_TITLE_UNLOCKED = (8, 14)
     LEGACY_SYNC = (8, 21)
+    LEGACY_BANNED = (26, 17)
+    LEGACY_BANNED_AT_LOGIN = (26, 18)
 
     ROOM_PASSWORD = (5, 39)
     SNOW = (5, 23)

@@ -138,6 +138,70 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(player, 'racing')
         self.assertEqual(self.room_of('Mouse').name, 'racing1')
 
+    def legacy(self, client: Client):
+        return [PacketReader(p[2:]).utf() for p in client.received if (p[0], p[1]) == Outgoing.LEGACY]
+
+    async def test_ban_kicks_blocks_login_and_unban(self):
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        target = await self.connect('Target')
+        await self.command(modo, 'ban target 2 spam')
+        self.assertIn('\x1a\x11\x01' + str(2 * 3600 * 1000) + '\x01spam', self.legacy(target))
+        self.assertIsNone(self.world.find_player('Target'))
+        async with Client(self.port) as again:
+            await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
+            await again.settle()
+            fields = self.legacy(again)[0].split('\x01')
+            self.assertEqual((fields[0], fields[2]), ('\x1a\x12', 'spam'))
+            self.assertGreater(int(fields[1]), 7000 * 1000)
+        await self.command(modo, 'unban target')
+        await self.connect('Target')
+        self.assertIsNotNone(self.world.find_player('Target'))
+
+    async def test_permanent_ban(self):
+        self.accounts.create('Target', '', client_hash(PASSWORD))
+        modo = await self.connect('Modo', roles=[Role.MODERATOR])
+        await self.command(modo, 'bandef target hack')
+        async with Client(self.port) as again:
+            await again.send(Incoming.LOGIN, login_body('Target', PASSWORD))
+            await again.settle()
+            self.assertEqual(self.legacy(again)[0], '\x1a\x12\x01hack')
+
+    async def test_mute_blocks_chat_until_unmute(self):
+        modo = await self.connect('Modo', room='room', roles=[Role.MODERATOR])
+        target = await self.connect('Target', room='room')
+        await self.command(modo, 'mute target 1 flood')
+        reply = await target.wait_for(Outgoing.TRANSLATED_MESSAGE)
+        reply.bool()
+        self.assertEqual(reply.utf(), '$MuteInfo1')
+        modo.received.clear()
+        await target.send(Incoming.CHAT, utf('hello'))
+        await target.settle()
+        self.assertFalse([p for p in modo.received if (p[0], p[1]) == Outgoing.CHAT_MESSAGE])
+        await self.command(modo, 'unmute target')
+        await target.send(Incoming.CHAT, utf('hello'))
+        await modo.wait_for(Outgoing.CHAT_MESSAGE)
+        self.assertEqual([s.kind for s in self.accounts.sanctions('Target')], ['mute'])
+
+    async def test_lookups_and_kick(self):
+        modo = await self.connect('Modo', room='here', roles=[Role.ARBITRE])
+        await self.connect('Target', room='there')
+        await self.command(modo, 'chercher target')
+        self.assertIn('there', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'join target')
+        self.assertEqual(self.room_of('Modo').name, 'there')
+        await self.command(modo, 'lsroom')
+        self.assertIn('Target', (await modo.wait_for(Outgoing.MESSAGE)).utf())
+        await self.command(modo, 'kick target')
+        self.assertIsNone(self.world.find_player('Target'))
+
+    async def test_players_cant_use_staff_commands(self):
+        player = await self.connect('Mouse')
+        await self.connect('Target')
+        await self.command(player, 'kick target')
+        await self.command(player, 'mute target 1 x')
+        self.assertIsNotNone(self.world.find_player('Target'))
+        self.assertIsNone(self.accounts.active_sanction('Target', 'mute'))
+
 
 if __name__ == '__main__':
     unittest.main()

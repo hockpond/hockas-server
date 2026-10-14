@@ -88,6 +88,9 @@ def on_shaman_summon(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.CHAT)
 def on_chat(player: Player, packet: PacketReader) -> None:
     message = packet.utf().strip()[:MAX_CHAT_LENGTH]
+    if not player.is_guest and player.world.accounts.active_sanction(player.name, 'mute'):
+        player.send(Packet(Outgoing.TRANSLATED_MESSAGE).bool(False).utf('$chat.message.erreurMute').byte(0))
+        return
     if message and player.room:
         player.room.broadcast(Packet(Outgoing.CHAT_MESSAGE).utf(player.name).utf(message).bool(False))
 

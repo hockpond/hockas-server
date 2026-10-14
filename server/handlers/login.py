@@ -14,7 +14,7 @@ from handlers.tribulle import send_user_game_info
 from inventory import Inventory
 from opcodes import Incoming, LoginResult, Outgoing
 from player import GUEST_NAME, GUEST_PREFIX
-from protocol import Packet, PacketReader
+from protocol import Packet, PacketReader, legacy_packet
 from accounts import EmailTaken, NameTaken
 
 if TYPE_CHECKING:
@@ -107,6 +107,12 @@ def on_login(player: Player, packet: PacketReader) -> None:
         send_login_result(player, LoginResult.WRONG_LOGIN)
     elif name in player.world.online_names():
         send_login_result(player, LoginResult.ALREADY_CONNECTED)
+    elif ban := player.world.accounts.active_sanction(name, 'ban'):
+        log.info('   banned: %s', name)
+        seconds = ban.seconds_left()
+        fields = (ban.reason,) if seconds is None else (seconds * 1000, ban.reason)
+        player.send(legacy_packet(Outgoing.LEGACY_BANNED_AT_LOGIN, *fields))
+        player.writer.close()
     else:
         finish_login(player, name, True, room)
 
