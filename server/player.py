@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING, Dict, Optional
+import time
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 from dispatch import ROUTES
 from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
 from opcodes import Incoming
 from protocol import Packet, PacketReader, frame, read_frame
+from roles import Role
 
 if TYPE_CHECKING:
     from room import Room
@@ -30,6 +32,9 @@ class Player:
         self.score = 0
         self.title = 0
         self.gender = 0
+        self.roles: List[int] = []
+        self.playtime = 0
+        self.connected_at = time.monotonic()
         self.xp = 0
         self.skills: Dict[int, int] = {}
         self.inventory = Inventory(cheese=GUEST_CHEESE, strawberries=GUEST_FRAISE)
@@ -39,6 +44,12 @@ class Player:
     @property
     def is_guest(self) -> bool:
         return self.name.startswith(GUEST_PREFIX)
+
+    def has_role(self, *roles: Role) -> bool:
+        return Role.ADMIN in self.roles or any(role in self.roles for role in roles)
+
+    def session_seconds(self) -> int:
+        return int(time.monotonic() - self.connected_at)
 
     @property
     def is_playing(self) -> bool:
@@ -88,6 +99,8 @@ class Player:
         finally:
             log.info('%s disconnected', self.name)
             self.writer.close()
+            if not self.is_guest:
+                self.world.accounts.add_playtime(self.name, self.session_seconds())
             if self.room:
                 self.room.remove_player(self)
 

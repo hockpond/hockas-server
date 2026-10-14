@@ -53,6 +53,14 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual((account.shop_cheese, account.shop_fraise, account.items), (12, 3, {'fur': 7}))
         self.assertEqual((account.skills, account.title, account.gender), ({3: 2}, 5, 1))
 
+    def test_roles_and_playtime(self):
+        self.assertTrue(self.accounts.set_roles('mouse', [11, 5, 11]))
+        self.assertFalse(self.accounts.set_roles('nobody', [5]))
+        self.accounts.add_playtime('Mouse', 30)
+        self.accounts.add_playtime('Mouse', 12)
+        account = self.accounts.get('Mouse')
+        self.assertEqual((account.roles, account.playtime), ([5, 11], 42))
+
 
 class MigrationTest(unittest.TestCase):
     def test_first_schema_gets_upgraded(self):

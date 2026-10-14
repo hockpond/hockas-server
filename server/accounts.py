@@ -9,14 +9,15 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Dict, Iterator, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from inventory import STARTING_CHEESE, STARTING_FRAISE
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accounts.db')
 PBKDF2_ROUNDS = 200_000
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
-                 'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0}
+                 'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
+                 'roles': "'[]'", 'playtime': 0}
 
 
 class NameTaken(Exception):
@@ -40,6 +41,8 @@ class Account:
     items: dict
     skills: Dict[int, int]
     gender: int
+    roles: List[int]
+    playtime: int
 
 
 def stretch(client_hash: str, salt: bytes) -> bytes:
@@ -97,11 +100,12 @@ class Accounts:
     def get(self, name: str) -> Optional[Account]:
         with self._connect() as conn:
             row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, shop_items,'
-                               ' skills, gender FROM accounts WHERE name = ?', (name,)).fetchone()
+                               ' skills, gender, roles, playtime FROM accounts WHERE name = ?', (name,)).fetchone()
         if not row:
             return None
         skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
-        return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10])
+        return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10], roles=json.loads(row[11]),
+                       playtime=row[12])
 
     def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
         """Adds to the totals and returns the new (cheese, firsts, xp)."""
@@ -126,3 +130,12 @@ class Accounts:
     def set_gender(self, name: str, gender: int) -> None:
         with self._connect() as conn:
             conn.execute('UPDATE accounts SET gender = ? WHERE name = ?', (gender, name))
+
+    def set_roles(self, name: str, roles: List[int]) -> bool:
+        with self._connect() as conn:
+            return conn.execute('UPDATE accounts SET roles = ? WHERE name = ?',
+                                (json.dumps(sorted(set(roles))), name)).rowcount == 1
+
+    def add_playtime(self, name: str, seconds: int) -> None:
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET playtime = playtime + ? WHERE name = ?', (seconds, name))

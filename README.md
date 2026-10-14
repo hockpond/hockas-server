@@ -10,6 +10,8 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 - `tools/fetch_shop_prices.py` downloads the official shop prices from the Transformice wiki into
   `server/shop_prices.json` (the only tool that goes online); run `build_shop_catalog.py` after it.
 - New accounts start with 0 cheese and 0 fraises; guests get 100 of each for their session.
+- `tools/set_role.py <account> [role ...]` gives staff roles (arbitre, moderator, admin, mapcrew, luateam, funcorp,
+  fashion_squad); no roles removes them. The player must log in again.
 
 ## Layout
 
