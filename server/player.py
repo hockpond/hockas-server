@@ -34,7 +34,7 @@ class Player:
         self.title = 0
         self.gender = 0
         self.tribulle_online = False
-        self.silence = 0
+        self.silence = 1
         self.silence_reason = ''
         self.language = 'en'
         self.roles: List[int] = []
