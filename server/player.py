@@ -34,6 +34,8 @@ class Player:
         self.score = 0
         self.title = 0
         self.title_stars = 1
+        self.ping_sequence = 0
+        self.ping_sent_at: Optional[float] = None
         self.round_points = 0
         self.collected_bonuses: Set[int] = set()
         self.gender = 0
