@@ -7,6 +7,7 @@ import re
 import time
 from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
+from funcorp import FunCorp
 from opcodes import Outgoing
 from protocol import Packet, legacy_packet
 
@@ -40,6 +41,7 @@ class Room:
         self.round_started_at = time.monotonic()
         self.finished_count = 0
         self.round_over = asyncio.Event()
+        self.funcorp = FunCorp(self)
         self.round_task = asyncio.create_task(self.run_rounds())
 
     @property
@@ -103,6 +105,7 @@ class Room:
         for player in self.players:
             self.send_round_state(player, countdown)
         self.send_sync()
+        self.funcorp.apply()
 
     def set_sync(self, player: Player) -> None:
         self.sync_player = player
@@ -151,9 +154,19 @@ class Room:
         self.send_round_state(player)
         self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True),
                        except_player=player)
+        self.funcorp.apply(player)
+
+    def respawn(self, player: Player) -> None:
+        """Recreates the mouse at the spawn point so look and name changes show at once."""
+        if player.is_playing:
+            self.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_LEFT, player.id))
+            self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True))
 
     def remove_player(self, player: Player) -> None:
         self.players.remove(player)
+        self.funcorp.forget(player)
+        if not self.players:
+            self.funcorp.active = False
         if self.sync_player is player:
             self.sync_player = self.players[0] if self.players else None
             self.send_sync()
