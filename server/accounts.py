@@ -29,6 +29,19 @@ class EmailTaken(Exception):
 
 
 @dataclass(frozen=True)
+class Sanction:
+    kind: str
+    until: Optional[int]
+    reason: str
+    author: str
+    created: int
+    revoked: bool
+
+    def seconds_left(self) -> Optional[int]:
+        return None if self.until is None else max(0, self.until - int(time.time()))
+
+
+@dataclass(frozen=True)
 class Account:
     name: str
     created: int
@@ -75,6 +88,8 @@ class Accounts:
             conn.execute("UPDATE accounts SET created = strftime('%s', 'now')")
         for column in ADDED_COLUMNS.keys() - columns:
             conn.execute(f'ALTER TABLE accounts ADD COLUMN {column} NOT NULL DEFAULT {ADDED_COLUMNS[column]}')
+        conn.execute('CREATE TABLE IF NOT EXISTS sanctions (id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE,'
+                     ' kind TEXT, until INTEGER, reason TEXT, author TEXT, created INTEGER, revoked INTEGER DEFAULT 0)')
 
     def create(self, name: str, email: str, client_hash: str) -> None:
         salt = os.urandom(16)
@@ -135,6 +150,31 @@ class Accounts:
         with self._connect() as conn:
             return conn.execute('UPDATE accounts SET roles = ? WHERE name = ?',
                                 (json.dumps(sorted(set(roles))), name)).rowcount == 1
+
+    def add_sanction(self, name: str, kind: str, hours: Optional[int], reason: str, author: str) -> None:
+        now = int(time.time())
+        with self._connect() as conn:
+            conn.execute('UPDATE sanctions SET revoked = 1 WHERE name = ? AND kind = ? AND revoked = 0', (name, kind))
+            conn.execute('INSERT INTO sanctions (name, kind, until, reason, author, created) VALUES (?, ?, ?, ?, ?, ?)',
+                         (name, kind, None if hours is None else now + hours * 3600, reason, author, now))
+
+    def active_sanction(self, name: str, kind: str) -> Optional[Sanction]:
+        with self._connect() as conn:
+            row = conn.execute('SELECT kind, until, reason, author, created, revoked FROM sanctions WHERE name = ?'
+                               ' AND kind = ? AND revoked = 0 AND (until IS NULL OR until > ?) ORDER BY id DESC',
+                               (name, kind, int(time.time()))).fetchone()
+        return Sanction(*row) if row else None
+
+    def revoke_sanction(self, name: str, kind: str) -> bool:
+        with self._connect() as conn:
+            return conn.execute('UPDATE sanctions SET revoked = 1 WHERE name = ? AND kind = ? AND revoked = 0',
+                                (name, kind)).rowcount > 0
+
+    def sanctions(self, name: str) -> List[Sanction]:
+        with self._connect() as conn:
+            rows = conn.execute('SELECT kind, until, reason, author, created, revoked FROM sanctions WHERE name = ?'
+                                ' ORDER BY id', (name,)).fetchall()
+        return [Sanction(*row) for row in rows]
 
     def add_playtime(self, name: str, seconds: int) -> None:
         with self._connect() as conn:
