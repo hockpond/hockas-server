@@ -58,21 +58,24 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
     def room_of(self, name: str):
         return self.world.find_player(name).room
 
-    async def test_np_needs_room_owner_or_staff(self):
-        player = await self.connect('Mouse', room='plain')
-        before = self.room_of('Mouse').round_code
-        await self.command(player, 'np 7')
-        self.assertIsNone(self.room_of('Mouse').forced_next_map)
-        self.assertEqual(self.room_of('Mouse').round_code, before)
-        owner = await self.connect('Owner', room='*strm_owner')
-        await self.command(owner, 'np @7')
-        self.assertEqual(self.room_of('Owner').map_code, 7)
+    async def test_np_needs_staff(self):
+        for name, room in (('Mouse', 'plain'), ('Owner', '*strm_owner')):
+            player = await self.connect(name, room=room)
+            before = self.room_of(name).round_code
+            await self.command(player, 'np 7')
+            await self.command(player, 'npp 7')
+            self.assertIsNone(self.room_of(name).forced_next_map)
+            self.assertIsNone(self.room_of(name).queued_map)
+            self.assertEqual(self.room_of(name).round_code, before)
+        modo = await self.connect('Modo', room='modo', roles=[Role.MODERATOR])
+        await self.command(modo, 'np @7')
+        self.assertEqual(self.room_of('Modo').map_code, 7)
         crew = await self.connect('Crew', room='other', roles=[Role.MAPCREW])
         await self.command(crew, 'np 8')
         self.assertEqual(self.room_of('Crew').map_code, 8)
 
     async def test_npp_and_ch_apply_to_the_next_round(self):
-        owner = await self.connect('Owner', room='*strm_owner')
+        owner = await self.connect('Owner', room='*strm_owner', roles=[Role.MODERATOR])
         await self.connect('Other', room='*strm_owner')
         room = self.room_of('Owner')
         await self.command(owner, 'npp 12')
@@ -118,8 +121,20 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(voters[7], 'ban target')
         self.assertNotEqual(self.room_of('Target').name, 'room')
 
+    async def test_ch_sy_and_neige_need_a_moderator(self):
+        crew = await self.connect('Crew', room='room', roles=[Role.MAPCREW])
+        await self.connect('Other', room='room')
+        sync = self.room_of('Crew').sync_player
+        await self.command(crew, 'ch other')
+        await self.command(crew, 'sy other')
+        await self.command(crew, 'sy?')
+        await self.command(crew, 'neige')
+        self.assertIsNone(self.room_of('Crew').next_shaman)
+        self.assertIs(self.room_of('Crew').sync_player, sync)
+        self.assertFalse([p for p in crew.received if (p[0], p[1]) in (Outgoing.TRANSLATED_MESSAGE, Outgoing.SNOW)])
+
     async def test_sync(self):
-        owner = await self.connect('Owner', room='*strm_owner')
+        owner = await self.connect('Owner', room='*strm_owner', roles=[Role.MODERATOR])
         await self.connect('Other', room='*strm_owner')
         await self.command(owner, 'sy other')
         other_id = self.world.find_player('Other').id
