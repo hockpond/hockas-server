@@ -45,7 +45,7 @@ def reward_cheese(player: Player, first: bool) -> None:
 def choose_title(player: Player, title: int) -> None:
     account = player.world.accounts.get(player.name)
     assert account is not None
-    if title in progress.unlocked_titles(account.cheese, account.firsts):
+    if title in progress.unlocked_titles(account.cheese, account.firsts, player.roles):
         player.title = title
         player.world.accounts.set_title(player.name, title)
         player.send(Packet(Outgoing.TITLE_CHANGED).byte(0).short(title))
@@ -57,16 +57,17 @@ def send_profile(player: Player, name: str) -> None:
     if not account:
         return
     online = player.world.find_player(account.name)
-    titles = progress.unlocked_titles(account.cheese, account.firsts)
+    titles = progress.unlocked_titles(account.cheese, account.firsts, online.roles if online else account.roles)
     look = online.inventory.look_string() if online else account.items.get('look', '1;0')
     badges = online.inventory.badges(player.world.catalog.fur_badges) if online else account.items.get('badges', [])
     banner = online.inventory.banner if online else account.items.get('banner', 0)
     gender = online.gender if online else account.gender
     role = profile_role(online.roles if online else account.roles)
+    shown_title = account.title if account.title in titles else progress.STARTING_TITLE
     p = Packet(Outgoing.PROFILE).utf(account.name).int(0).int(account.created).byte(role).byte(gender).utf('').utf('')
     for stat in (0, 0, account.firsts, account.cheese, 0, 0, 0, 0, 0, 0):  # ProfileWindow.showPlayerProfile order
         p.int(stat)
-    p.short(account.title).short(len(titles))
+    p.short(shown_title).short(len(titles))
     for title in titles:
         p.short(title).byte(1)
     p.utf(look).short(progress.level_of(account.xp))
