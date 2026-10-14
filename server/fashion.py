@@ -20,6 +20,9 @@ def parse_date(text: str) -> Optional[int]:
     text = text.strip()
     if not text:
         return int(time.time())
+    if text.startswith('+') and text[1:].isdigit():
+        timestamp = int(time.time()) + int(text[1:]) * 60
+        return timestamp if timestamp <= LAST_TIMESTAMP else None
     for date_format in DATE_FORMATS:
         try:
             timestamp = int(datetime.strptime(text, date_format).timestamp())
