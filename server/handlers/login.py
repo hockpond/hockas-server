@@ -33,6 +33,7 @@ DEFAULT_ROOM = '1'
 NAME_PATTERN = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+){0,3}')
 MIN_NAME, MAX_NAME = 3, 12
 MAX_EMAIL = 100
+MAX_CLIENT_ERROR = 2000
 MAX_GUEST_SUFFIX = 999
 
 
@@ -112,7 +113,9 @@ def on_language_list(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.CLIENT_ERROR)
 def on_client_error(player: Player, packet: PacketReader) -> None:
     data = packet.data
-    log.info('   client error after %d,%d: %s', data[0], data[1], data[data.find(b'__'):].decode('utf8', 'replace'))
+    if player.may_log():
+        report = data[data.find(b'__'):][:MAX_CLIENT_ERROR].decode('utf8', 'replace')
+        log.warning('   client error after %d,%d from %s: %s', data[0], data[1], player.name, report)
 
 
 async def hash_in_thread(player: Player, function, *args):
@@ -148,7 +151,9 @@ def on_login(player: Player, packet: PacketReader) -> None:
     throttle, account = player.world.throttle, base_name(requested_name.strip())[:MAX_EMAIL]
     refusal = throttle.login_refusal(player.ip, account)
     if refusal:
-        audit('login_refused', account=account, ip=player.ip, reason=refusal)
+        if not player.refusal_logged:
+            player.refusal_logged = True
+            audit('login_refused', account=account, ip=player.ip, reason=refusal)
         return send_login_result(player, LoginResult.WRONG_LOGIN)
     run_password_check(player, log_in(player, account, client_hash, room))
 

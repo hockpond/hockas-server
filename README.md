@@ -40,7 +40,11 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
   gateway address, and blocking it would lock everyone out. Per-account limits always apply.
 - Audit log: one JSON line per security event (`login_failed`, `account_locked`, `ip_blocked`, `login_succeeded`,
   `signup`, `roles_changed`, ...) on the `security` logger, mixed into the server log. Passwords and hashes never
-  appear in it.
+  appear in it. A refused login (locked account, blocked IP) is logged once per connection.
+- Log lines start with the UTC time, level and source. Packets are not logged unless `--debug-packets` is given
+  (logged-in players only; it includes chat text, so it is meant for local debugging and `tfm-client/run.sh` sets it).
+  Client error reports and handler crashes are capped at 4 lines per connection, so a client can't flood the log.
+  Compose caps each container's log at 3 files of 10 MB.
 
 ## TLS
 

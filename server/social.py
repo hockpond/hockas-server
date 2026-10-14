@@ -344,4 +344,4 @@ def handle(player: Player, packet: PacketReader) -> None:
     if request:
         request(player, packet)
     else:
-        log.info('   unhandled tribulle code %d', code)
+        log.debug('   unhandled tribulle code %d', code)
