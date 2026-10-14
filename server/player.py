@@ -32,6 +32,7 @@ class Player:
         self.score = 0
         self.title = 0
         self.gender = 0
+        self.language = 'en'
         self.roles: List[int] = []
         self.playtime = 0
         self.connected_at = time.monotonic()

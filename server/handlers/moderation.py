@@ -1,12 +1,14 @@
 """Staff commands: sanctions, player and room lookups."""
 from __future__ import annotations
 
+import re
 import time
 from typing import TYPE_CHECKING, Optional, Tuple
 
 from handlers.commands import command, vote_ban
 from handlers.login import DEFAULT_ROOM
-from messages import broadcast_translated, send_message, send_translated
+from accounts import Sanction
+from messages import PINK, send_info_window, send_message, send_translated
 from opcodes import Outgoing
 from protocol import legacy_packet
 from roles import Role
@@ -31,26 +33,31 @@ def account_name(player: Player, name: str) -> Optional[str]:
     return account.name if account else None
 
 
-def translated_to_room(player: Player, key: str, *args: object) -> None:
-    if player.room:
-        broadcast_translated(player.room, key, *args)
+def announce(player: Player, target: Optional[Player], key: str, *args: object) -> None:
+    """Pink sanction message for the target's room, and the moderator wherever they are."""
+    listeners = [p for p in target.room.players if p is not target] if target and target.room else []
+    if player not in listeners:
+        listeners.append(player)
+    for listener in listeners:
+        send_translated(listener, key, *args, color=PINK)
 
 
 def ban(player: Player, name: str, hours: Optional[int], reason: str) -> None:
     name = account_name(player, name)
     if not name:
         return
-    player.world.accounts.add_sanction(name, 'ban', hours, reason, player.name)
     target = player.world.find_player(name)
+    player.world.accounts.add_sanction(name, 'ban', hours, reason, player.name, offline=target is None)
+    if hours is None:
+        announce(player, target, 'MessageBanDefSalon', name, reason)
+    else:
+        announce(player, target, 'Message_Ban', name, hours, reason)
     if target:
         if hours is None:
-            translated_to_room(target, 'MessageBanDefSalon', name, reason)
             target.send(legacy_packet(Outgoing.LEGACY_BANNED_AT_LOGIN, reason))
         else:
-            translated_to_room(target, 'Message_Ban', name, hours, reason)
             target.send(legacy_packet(Outgoing.LEGACY_BANNED, hours * 3600 * 1000, reason))
         target.writer.close()
-    send_message(player, f'<V>{name}</V> banned ({"permanently" if hours is None else f"{hours}h"}).')
 
 
 @command('ban')
@@ -72,7 +79,7 @@ def permanent_ban(player: Player, argument: str) -> None:
 @command('unban', roles=MODERATION)
 def unban(player: Player, argument: str) -> None:
     name = account_name(player, argument)
-    if name and player.world.accounts.revoke_sanction(name, 'ban'):
+    if name and player.world.accounts.revoke_sanction(name, 'ban', player.name):
         send_message(player, f'<V>{name}</V> unbanned.')
 
 
@@ -83,22 +90,20 @@ def mute(player: Player, argument: str) -> None:
     if not name:
         return
     _, hours, reason = sanction
-    player.world.accounts.add_sanction(name, 'mute', hours, reason, player.name)
     target = player.world.find_player(name)
+    player.world.accounts.add_sanction(name, 'mute', hours, reason, player.name, offline=target is None)
     if target:
-        send_translated(target, 'MuteInfo1', hours, reason)
-        translated_to_room(target, 'MuteInfo2', name, hours, reason)
-    else:
-        send_translated(player, 'MuteInfo2', name, hours, reason)
+        send_translated(target, 'MuteInfo1', hours, reason, color=PINK)
+    announce(player, target, 'MuteInfo2', name, hours, reason)
 
 
 @command('unmute', roles=MODERATION)
 def unmute(player: Player, argument: str) -> None:
     name = account_name(player, argument)
-    if name and player.world.accounts.revoke_sanction(name, 'mute'):
+    if name and player.world.accounts.revoke_sanction(name, 'mute', player.name):
         target = player.world.find_player(name)
         if target:
-            send_translated(target, 'MuteFini')
+            send_translated(target, 'MuteFini', color=PINK)
         send_message(player, f'<V>{name}</V> unmuted.')
 
 
@@ -116,13 +121,38 @@ def sanction_history(player: Player, argument: str) -> None:
     if not name:
         return
     history = player.world.accounts.sanctions(name)
-    send_message(player, f'<V>{name}</V> : {len(history)}')
-    for sanction in history:
-        when = time.strftime('%Y-%m-%d %H:%M', time.localtime(sanction.created))
-        duration = 'def' if sanction.until is None else f'{(sanction.until - sanction.created) // 3600}h'
-        state = ' <R>(revoked)</R>' if sanction.revoked else ''
-        send_message(player, f'<BL>{when}</BL> {sanction.kind} {duration} - {sanction.reason} '
-                             f'(<V>{sanction.author}</V>){state}')
+    running = [s for s in history if is_running(s)]
+    lines = [f"<p align='center'><N>Sanction logs for <V>{name}</V></N></p>"]
+    if running:
+        lines += ['<N>Currently running sanctions:</N>', *map(sanction_line, running), '<br>']
+    lines += [sanction_line(s) for s in history if not is_running(s)] or ([] if running else ['<N>No sanction.</N>'])
+    send_info_window(player, 'casier', '<p align=\'left\'>' + '<br>'.join(lines) + '</p>')
+
+
+def is_running(sanction: Sanction) -> bool:
+    return not sanction.revoked and sanction.seconds_left() != 0
+
+
+def when(timestamp: int) -> str:
+    return time.strftime('%d/%m/%Y %H:%M:%S', time.localtime(timestamp))
+
+
+def sanction_line(sanction: Sanction) -> str:
+    duration = 'DEF' if sanction.until is None else f'{(sanction.until - sanction.created) // 3600}h'
+    origin = ' (offline)' if sanction.offline else ''
+    dates = when(sanction.created) + ('' if sanction.until is None else f' → {when(sanction.until)}')
+    if sanction.revoked and sanction.revoked_at:
+        dates += f'  |  {when(sanction.revoked_at)}'
+    line = (f'- <b><V>{sanction.kind.upper()} {duration}</V></b>{origin} by <N>{sanction.author}</N> : '
+            f'<BL>{sanction.reason}</BL>')
+    if sanction.revoked:
+        cancelled = f'<br>    Cancelled by {sanction.revoked_by}' if sanction.revoked_by else ''
+        return f"<G>{strip_tags(line)}{cancelled}<br>    <font size='10'>{dates}</font></G>"
+    return f"{line}<br>    <font size='10'><N>{dates}</N></font>"
+
+
+def strip_tags(text: str) -> str:
+    return re.sub(r'</?(?:V|N|BL)>', '', text)
 
 
 @command('chercher', 'find', roles=MODERATION)

@@ -208,19 +208,13 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.LOGIN, login_body('Modo', PASSWORD))
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('temps'))
-            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
-            reply.bool()
-            self.assertEqual((reply.utf(), [reply.utf() for _ in range(reply.byte())][:3]),
-                             ('$TempsDeJeu', ['1', '1', '1']))
+            self.assertTrue((await client.wait_for(Outgoing.MESSAGE)).utf().startswith('<BL>You have played for 1 days, 1 hours, 1 minutes'))
             await client.send(Incoming.COMMAND, utf('mod'))
-            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
-            reply.bool()
-            self.assertEqual(reply.utf(), '$ModoEnLigne')
+            self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(), '<BL>Online mods:</BL>')
             self.assertIn('Modo', (await client.wait_for(Outgoing.MESSAGE)).utf())
             await client.send(Incoming.COMMAND, utf('mapcrew'))
-            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
-            reply.bool()
-            self.assertEqual(reply.utf(), '$MapcrewPasEnLigne')
+            self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(),
+                             "<BL>There aren't any Map Crew online.</BL>")
 
 
 if __name__ == '__main__':

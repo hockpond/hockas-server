@@ -80,6 +80,7 @@ def on_handshake(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.LANGUAGE)
 def on_language(player: Player, packet: PacketReader) -> None:
     language = packet.utf()
+    player.language = language.lower()
     player.send(Packet(Outgoing.LANGUAGE_OK).utf(language).utf(language).bool(False).bool(True).utf(''))
 
 
