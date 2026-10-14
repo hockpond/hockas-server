@@ -1,15 +1,14 @@
 """Extract maps from a network capture of the official game.
 
 Capture your own connection while you load maps (see README, "Extracting maps"), then:
-    python tools/extract_maps.py capture.pcapng [--out maps]
+    python tools/extract_maps.py capture.pcapng [--db server/accounts.db]
 
-Every new-map packet (5,2) found in the server -> client traffic is saved as maps/@<code>.xml, and its author
-and category go to maps/index.json. Works with pcap and pcapng files (Ethernet, Linux cooked or raw IP).
+Every new-map packet (5,2) found in the server -> client traffic is saved in the database's maps table (XML,
+author, category). Works with pcap and pcapng files (Ethernet, Linux cooked or raw IP).
 """
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import struct
 import sys
@@ -17,6 +16,10 @@ import zlib
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server'))
+from accounts import DEFAULT_PATH  # noqa: E402
+from maps import CustomMap, save_maps  # noqa: E402
 
 NEW_MAP = b'\x05\x02'
 MAX_XML = 1 << 22
@@ -188,30 +191,14 @@ def extract(path: str) -> Dict[int, Map]:
     return maps
 
 
-def save(maps: Dict[int, Map], out: str) -> List[int]:
-    os.makedirs(out, exist_ok=True)
-    index_path = os.path.join(out, 'index.json')
-    index = {}
-    if os.path.exists(index_path):
-        with open(index_path, encoding='utf-8') as f:
-            index = json.load(f)
-    new = []
-    for code, found in sorted(maps.items()):
-        with open(os.path.join(out, f'@{code}.xml'), 'w', encoding='utf-8', newline='') as f:
-            f.write(found.xml)
-        if str(code) not in index:
-            new.append(code)
-        index[str(code)] = {'author': found.author, 'category': found.category}
-    with open(index_path, 'w', encoding='utf-8') as f:
-        json.dump(index, f, indent=1, sort_keys=True, ensure_ascii=False)
-    return new
+def save(maps: Dict[int, Map], db_path: str) -> List[int]:
+    return save_maps(db_path, (CustomMap(m.code, m.xml, m.author, m.category) for m in maps.values()))
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('captures', nargs='+', help='pcap / pcapng files')
-    parser.add_argument('--out', default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                                      'maps'))
+    parser.add_argument('--db', default=DEFAULT_PATH, help='server database (default: the server\'s accounts.db)')
     args = parser.parse_args(argv)
     maps: Dict[int, Map] = {}
     for path in args.captures:
@@ -219,10 +206,10 @@ def main(argv=None) -> None:
     if not maps:
         print('no maps found (was the capture running while maps loaded? vanilla maps carry no XML)')
         sys.exit(1)
-    new = save(maps, args.out)
+    new = save(maps, args.db)
     for code, found in sorted(maps.items()):
         print(f'@{code}  P{found.category}  {found.author}{"  (new)" if code in new else ""}')
-    print(f'{len(maps)} maps saved to {args.out} ({len(new)} new)')
+    print(f'{len(maps)} maps saved to {args.db} ({len(new)} new)')
 
 
 if __name__ == '__main__':

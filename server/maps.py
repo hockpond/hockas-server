@@ -1,15 +1,12 @@
-"""Maps with their own XML (extracted from the official game by tools/extract_maps.py), read from the maps folder."""
+"""Maps with their own XML (extracted from the official game by tools/extract_maps.py), kept in the `maps` table."""
 from __future__ import annotations
 
-import json
-import os
-import re
+import sqlite3
 import zlib
+from contextlib import closing
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
-DEFAULT_PATH = os.environ.get('TFM_MAPS') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                                          'maps')
 VANILLA = -1
 RACING_CATEGORIES = frozenset({17, 27, 37, 38})
 RACING = 17
@@ -40,7 +37,6 @@ def round_seconds(category: int) -> int:
     if category in SURVIVOR_CATEGORIES:
         return 90
     return 120
-MAP_FILE = re.compile(r'@(\d+)\.xml')
 
 
 @dataclass
@@ -64,23 +60,10 @@ class Maps:
         self.by_code: Dict[int, CustomMap] = maps or {}
 
     @classmethod
-    def load(cls, path: str = DEFAULT_PATH) -> Maps:
-        if not os.path.isdir(path):
-            return cls()
-        index = {}
-        index_path = os.path.join(path, 'index.json')
-        if os.path.exists(index_path):
-            with open(index_path, encoding='utf-8') as f:
-                index = json.load(f)
-        maps = {}
-        for name in os.listdir(path):
-            match = MAP_FILE.fullmatch(name)
-            if match:
-                with open(os.path.join(path, name), encoding='utf-8') as f:
-                    info = index.get(match[1], {})
-                    code = int(match[1])
-                    maps[code] = CustomMap(code, f.read(), info.get('author', ''), info.get('category', 0))
-        return cls(maps)
+    def load(cls, db_path: str) -> Maps:
+        with closing(connect(db_path)) as conn:
+            rows = conn.execute('SELECT code, xml, author, category FROM maps').fetchall()
+        return cls({code: CustomMap(code, xml, author, category) for code, xml, author, category in rows})
 
     def get(self, code: int) -> Optional[CustomMap]:
         return self.by_code.get(code)
@@ -90,3 +73,20 @@ class Maps:
 
     def in_categories(self, categories) -> List[CustomMap]:
         return [custom for custom in self.by_code.values() if custom.category in categories]
+
+
+def connect(db_path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE IF NOT EXISTS maps (code INTEGER PRIMARY KEY, xml TEXT NOT NULL,"
+                 " author TEXT NOT NULL DEFAULT '', category INTEGER NOT NULL DEFAULT 0)")
+    return conn
+
+
+def save_maps(db_path: str, maps: Iterable[CustomMap]) -> List[int]:
+    # a re-captured map keeps the author already in the table
+    with closing(connect(db_path)) as conn, conn:
+        known = {code for (code,) in conn.execute('SELECT code FROM maps')}
+        conn.executemany('INSERT INTO maps (code, xml, author, category) VALUES (?, ?, ?, ?) ON CONFLICT (code)'
+                         ' DO UPDATE SET xml = excluded.xml, category = excluded.category',
+                         [(m.code, m.xml, m.author, m.category) for m in maps])
+        return sorted({code for (code,) in conn.execute('SELECT code FROM maps')} - known)

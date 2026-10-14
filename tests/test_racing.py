@@ -1,5 +1,3 @@
-import os
-import tempfile
 import time
 import unittest
 import zlib
@@ -8,7 +6,7 @@ import support
 from support import Client, block, utf
 from accounts import Accounts
 from catalog import Catalog
-from maps import CustomMap, Maps
+from maps import CustomMap, Maps, save_maps
 from opcodes import Incoming, Outgoing
 from protocol import PacketReader
 from room import HURRY_SECONDS, RACING_ROUNDS
@@ -29,22 +27,15 @@ def read_new_map(packet: PacketReader):
     return code, round_code, xml, packet.utf(), packet.byte()
 
 
-class MapsFolderTest(unittest.TestCase):
+class MapsTableTest(unittest.TestCase):
     def test_load(self):
-        folder = tempfile.mkdtemp()
-        with open(os.path.join(folder, '@744038.xml'), 'w', encoding='utf-8') as f:
-            f.write(XML)
-        with open(os.path.join(folder, '@5.xml'), 'w', encoding='utf-8') as f:
-            f.write(XML)
-        with open(os.path.join(folder, 'notes.txt'), 'w', encoding='utf-8') as f:
-            f.write('ignored')
-        with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8') as f:
-            f.write('{"744038": {"author": "Kay#0095", "category": 17}}')
-        maps = Maps.load(folder)
+        db = support.temp_db_path(self)
+        self.assertEqual(Maps.load(db).by_code, {})
+        self.assertEqual(save_maps(db, [CustomMap(744038, XML, 'Kay#0095', 17), CustomMap(5, XML)]), [5, 744038])
+        maps = Maps.load(db)
         self.assertEqual(sorted(maps.by_code), [5, 744038])
         self.assertEqual((maps.get(744038).author, maps.get(744038).category), ('Kay#0095', 17))
         self.assertEqual([custom.code for custom in maps.racing()], [744038])
-        self.assertEqual(Maps.load(os.path.join(folder, 'missing')).by_code, {})
 
 
 class RacingTest(unittest.IsolatedAsyncioTestCase):
