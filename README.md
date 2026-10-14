@@ -2,7 +2,7 @@
 
 Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 
-- `python3 server/server.py` runs it (`--host`, `--port`, `--db` to override).
+- `python3 server/server.py` runs it (`--host`, `--port`, `--db` to override; `--tls-cert`/`--tls-key`, see TLS).
 - `python3 -m unittest discover -s tests` runs the tests.
 - Accounts, stats, inventory: `server/accounts.db` (SQLite, created on first use, not committed).
 - `tools/build_shop_catalog.py` rebuilds `server/shop_catalog.json` from the graphics libraries in
@@ -42,6 +42,30 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
   `signup`, `roles_changed`, ...) on the `security` logger, mixed into the server log. Passwords and hashes never
   appear in it.
 
+## TLS
+
+The game connection uses TLS 1.2+ (1.3 when the client offers it) when the server gets `--tls-cert`/`--tls-key`. The
+client (`tfm-client/build.sh`) pins our own root CA: nothing is installed in Windows and no other CA is trusted.
+
+```sh
+python tools/certs.py init                     # once: root CA in ~/.tfm/ca (TFM_CA_DIR); key.pem never leaves this PC
+python tools/certs.py renew --name localhost   # certs/server.pem + server.key, 7 days, reissued when < 2 days are left
+python server/server.py --tls-cert certs/server.pem --tls-key certs/server.key
+```
+
+- `tfm-client/run.sh` runs `renew` before every start, so local certificates renew by themselves.
+- The server re-reads the files when they change (checked every 30 s): renewing needs no restart and no client rebuild,
+  only the root CA is pinned. A half-written pair is skipped and retried.
+- The client connects by host name, which must be in the certificate (`--name`, repeatable). AIR refuses IP addresses.
+- Plaintext is only allowed on a loopback `--host` (tests, local tools). Any other host needs TLS, or `--plaintext`
+  when something else terminates TLS in front of it.
+- A server on another machine must not get the root key. `certs.py issuer DIR --name tfm.example.com` makes a signing CA
+  valid 90 days that can only sign that name; copy `DIR` to the server and renew from it daily (cron or a systemd
+  timer): `TFM_ISSUER=DIR TFM_HOSTNAME=tfm.example.com docker compose --profile certs run --rm certs`. If the server
+  is compromised, the stolen issuer stops working when it expires; the root (and the client) stay valid.
+- The asset server stays HTTP: AIR's `URLLoader` only trusts the Windows certificate store (with our CA it shows a
+  click-through "Security Alert"), so HTTPS assets need a public certificate. See `docs/deployment.md`.
+
 ## Docker
 
 `compose.yaml` runs this server and the asset server (`../tfm-assets`) as containers, on 127.0.0.1 only:
@@ -53,7 +77,9 @@ docker compose down
 ```
 
 The game container uses `server/accounts.db` (bind-mounted on `/data`), so accounts and maps are the same as without
-Docker. Images run as a non-root user on a read-only filesystem with a healthcheck; `docker build --target test
+Docker. It needs `certs/` (`tools/certs.py renew --name localhost`), mounted read-only on `/certs`; the `certs`
+service (profile `certs`) renews them as the container user. On Linux, `certs/` and the issuer directory must belong
+to uid 10001 (`sudo chown -R 10001:10001 certs DIR`). Images run as a non-root user on a read-only filesystem with a healthcheck; `docker build --target test
 --build-context assets=../tfm-assets/assets .` runs the tests inside the image. `TFM_ASSETS` points compose at another
 tfm-assets checkout.
 

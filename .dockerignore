@@ -9,5 +9,6 @@ compose.yaml
 server/*.db
 server/*.db-journal
 maps/
+certs/
 *.md
 .DS_Store
