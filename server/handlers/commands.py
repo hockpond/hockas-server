@@ -1,16 +1,19 @@
 """Chat commands."""
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Dict, Tuple
 
 from dispatch import handles
 from handlers.gameplay import kill
+from handlers.login import DEFAULT_ROOM
 from handlers.progression import choose_title, send_profile
-from messages import send_message, send_translated
-from opcodes import Incoming
-from protocol import PacketReader
+from messages import broadcast_translated, send_message, send_translated
+from opcodes import Incoming, Outgoing
+from protocol import Packet, PacketReader
 from roles import Role
+from room import BAN_VOTES
 
 if TYPE_CHECKING:
     from player import Player
@@ -23,6 +26,8 @@ class Command:
 
 
 COMMANDS: Dict[str, Command] = {}
+STAFF = (Role.MAPCREW, Role.MODERATOR)
+MODERATORS = (Role.MODERATOR,)
 
 
 def command(*names: str, roles: Tuple[Role, ...] = ()):
@@ -41,11 +46,117 @@ def die(player: Player, argument: str) -> None:
         kill(player, player.room, death_type=0)
 
 
-@command('np')
+@command('np', roles=STAFF)
 def next_map(player: Player, argument: str) -> None:
     map_code = argument.lstrip('@')
-    if map_code.isdigit() and player.room:
-        player.room.skip_to_map(int(map_code))
+    if not player.room:
+        return
+    if not map_code.isdigit():
+        return send_message(player, '<R>/np @code')
+    player.room.skip_to_map(int(map_code))
+    send_message(player, f'<J>Map changed to <BL>@{map_code}</BL>.')
+
+
+@command('npp', roles=STAFF)
+def queue_map(player: Player, argument: str) -> None:
+    if not player.room:
+        return
+    map_code = argument.lstrip('@')
+    player.room.queued_map = int(map_code) if map_code.isdigit() else None
+    if player.room.queued_map is None:
+        broadcast_translated(player.room, 'ProchaineCarteAleatoire')
+    else:
+        broadcast_translated(player.room, 'ProchaineCarteAvecInfo', f'@{map_code}')
+
+
+@command('ch', roles=MODERATORS)
+def choose_shaman(player: Player, argument: str) -> None:
+    room = player.room
+    if not (room and argument):
+        return
+    target = next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    if not target:
+        return send_message(player, f'<R>{argument} is not in this room.')
+    if room.next_shaman == target.name:
+        room.next_shaman = None
+        broadcast_translated(room, 'PasProchaineChamane', target.name)
+    else:
+        room.next_shaman = target.name
+        broadcast_translated(room, 'ProchaineChamane', target.name)
+
+
+@command('sy', roles=MODERATORS)
+def choose_sync(player: Player, argument: str) -> None:
+    room = player.room
+    if not room:
+        return
+    target = next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    room.set_sync(target or room.players[0])
+    send_translated(player, 'NouveauSync')
+    send_message(player, '<BV>' + room.sync_player.name)
+
+
+@command('sy?', roles=MODERATORS)
+def show_sync(player: Player, argument: str) -> None:
+    if player.room and player.room.sync_player:
+        send_translated(player, 'SyncEnCours')
+        send_message(player, '<BV>' + player.room.sync_player.name)
+
+
+@command('neige', roles=MODERATORS)
+def snow(player: Player, argument: str) -> None:
+    if player.room:
+        asyncio.create_task(player.room.snow())
+        send_message(player, '<J>Snow for 1 minute.')
+
+
+@command('pw')
+def room_password(player: Player, argument: str) -> None:
+    room = player.room
+    if not room:
+        return
+    if room.is_official or not (room.creator == player.name.lower() or player.has_role(*STAFF)):
+        return send_message(player, "<R>You can't set a password on this room.")
+    room.password = argument
+    send_message(player, '<J>Room password set.' if argument else '<J>Room password removed.')
+
+
+@command('info')
+def map_info(player: Player, argument: str) -> None:
+    if player.room:
+        send_message(player, f'<V>Tigrounette<N> - <BL>{player.room.map_code}<N> - <V>Vanilla')
+
+
+@command('ban')
+def vote_ban(player: Player, argument: str) -> None:
+    room = player.room
+    target = room and next((p for p in room.players if p.name.lower() == argument.lower()), None)
+    if not target or target is player or player.is_guest:
+        return
+    if room.owner_name() == player.name.lower():
+        votes_needed = 1
+    else:
+        votes_needed = BAN_VOTES
+    voters = room.ban_votes.setdefault(target.name.lower(), set())
+    voters.add(player.name.lower())
+    if len(voters) < votes_needed:
+        send_message(player, f'<J>Vote to ban <V>{target.name}</V>: {len(voters)}/{votes_needed}.')
+    else:
+        room.ban(target.name)
+        room.broadcast(Packet(Outgoing.MESSAGE).utf(
+            f'<font color="#009D9D">[•]</font> <font color="#6C77C1">{target.name} o/</font>'))
+        target.join_room(DEFAULT_ROOM)
+
+
+def go_to_mode(mode: str) -> Callable[[Player, str], None]:
+    def go(player: Player, argument: str) -> None:
+        player.join_room(f'{mode}1')
+    go.__name__ = f'go_to_{mode}'
+    return go
+
+
+for mode in ('vanilla', 'survivor', 'racing', 'bootcamp', 'defilante'):
+    command(mode)(go_to_mode(mode))
 
 
 @command('profil', 'profile', 'perfil', 'profiel')
