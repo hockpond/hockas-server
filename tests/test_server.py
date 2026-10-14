@@ -5,6 +5,7 @@ import support
 from support import Client, block, client_hash, utf
 from catalog import Catalog
 from opcodes import Incoming, LoginResult, Outgoing, Tribulle
+from roles import Role
 from server import start
 from accounts import Accounts
 from world import World
@@ -185,6 +186,41 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((result.int(), result.byte()), (1, Tribulle.SUCCESS))
             self.assertEqual(self.world.find_player('*Mouse').gender, 1)
         self.assertIsNone(self.accounts.get('*Mouse'))
+
+    async def test_roles_and_playtime_are_sent_at_login(self):
+        self.accounts.create('Mouse', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Mouse', [Role.MODERATOR, Role.MAPCREW])
+        self.accounts.add_playtime('Mouse', 3700)
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
+            ok = await client.wait_for(Outgoing.LOGIN_OK)
+            ok.int(), ok.utf()
+            self.assertEqual(ok.int(), 3700)
+            ok.byte(), ok.int(), ok.bool()
+            self.assertEqual([ok.byte() for _ in range(ok.byte())], [Role.MODERATOR, Role.MAPCREW])
+        self.assertGreaterEqual(self.accounts.get('Mouse').playtime, 3700)
+
+    async def test_time_mod_and_mapcrew_commands(self):
+        self.accounts.create('Modo', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Modo', [Role.MODERATOR])
+        self.accounts.add_playtime('Modo', 90061)
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Modo', PASSWORD))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.COMMAND, utf('temps'))
+            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
+            reply.bool()
+            self.assertEqual((reply.utf(), [reply.utf() for _ in range(reply.byte())][:3]),
+                             ('$TempsDeJeu', ['1', '1', '1']))
+            await client.send(Incoming.COMMAND, utf('mod'))
+            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
+            reply.bool()
+            self.assertEqual(reply.utf(), '$ModoEnLigne')
+            self.assertIn('Modo', (await client.wait_for(Outgoing.MESSAGE)).utf())
+            await client.send(Incoming.COMMAND, utf('mapcrew'))
+            reply = await client.wait_for(Outgoing.TRANSLATED_MESSAGE)
+            reply.bool()
+            self.assertEqual(reply.utf(), '$MapcrewPasEnLigne')
 
 
 if __name__ == '__main__':
