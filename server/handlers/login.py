@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import TYPE_CHECKING
 
 import captcha
@@ -55,9 +56,13 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         assert account is not None
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
-        player.gender = account.gender
-    player.send(Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(0).byte(0).int(player.id)
-                .bool(registered).byte(0).bool(False).short(0).short(0))
+        player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
+    player.connected_at = time.monotonic()
+    login_ok = Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(player.playtime).byte(0).int(player.id)
+    login_ok.bool(registered).byte(len(player.roles))
+    for role in player.roles:
+        login_ok.byte(role)
+    player.send(login_ok.bool(False).short(0).short(0))
     send_user_game_info(player)
     player.send(Packet(Outgoing.UNLOCKED_EMOJIS).varint(0))
     send_fur_preload(player)

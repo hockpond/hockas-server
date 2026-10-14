@@ -29,7 +29,8 @@ class World:
         return {player.name for player in self.players()}
 
     def find_player(self, name: str) -> Optional[Player]:
-        return next((player for player in self.players() if player.name == name), None)
+        name = name.lower()
+        return next((player for player in self.players() if player.name.lower() == name), None)
 
     def room(self, name: str) -> Room:
         if name not in self.rooms:

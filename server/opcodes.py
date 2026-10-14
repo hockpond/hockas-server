@@ -58,6 +58,8 @@ class Outgoing:
     PLAYER_FINISHED = (8, 6)
     SHAMAN_SUMMON = (5, 20)
     CHAT_MESSAGE = (6, 6)
+    MESSAGE = (6, 9)
+    TRANSLATED_MESSAGE = (6, 20)
     PLAYER_EMOTE = (8, 1)
     PLAYER_CROUCH = (4, 9)
 
