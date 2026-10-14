@@ -86,6 +86,15 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             codes = [(p[0], p[1]) for p in client.received]
             self.assertLess(codes.index(Outgoing.SKILLS), codes.index(Outgoing.LEVEL))
 
+    async def test_player_list_has_no_name_color(self):
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Mouse'))
+            players = await client.wait_for(Outgoing.PLAYER_LIST)
+            players.short()
+            players.utf(), players.int(), players.take(5), players.short(), players.take(2)
+            players.utf(), players.utf(), players.take(1), players.int(), players.int(), players.int()
+            self.assertEqual(players.int(), -1)
+
     async def test_taken_name(self):
         self.accounts.create('Mouse', '', 'x')
         async with Client(self.port) as client:
