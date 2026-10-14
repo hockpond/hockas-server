@@ -126,17 +126,13 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
         room.end_game_round()
         self.assertEqual(self.accounts.get('Aa').firsts, 1)
 
-    async def test_bootcamp_needs_four_mice(self):
-        clients = [await self.join(name, 'bootcamp1') for name in ('Aa', 'Bb', 'Cc')]
+    async def test_bootcamp_counts_alone(self):
+        client = await self.join('Aa', 'bootcamp1')
         round_code = await self.new_round('bootcamp1', 1301)
-        await self.finish(clients[0], round_code)
-        self.assertEqual(self.stats('Aa')['bootcamp'], 0)
-        clients.append(await self.join('Dd', 'bootcamp1'))
-        round_code = await self.new_round('bootcamp1', 1301)
-        await self.finish(clients[1], round_code)
-        self.assertEqual(self.stats('Bb')['bootcamp'], 1)
-        unlocked = [legacy_fields(p) for p in self.received(clients[0], Outgoing.LEGACY)]
-        self.assertIn(['\x08\x0e', str(self.world.find_player('Bb').id), '256', '1', '0'], unlocked)
+        await self.finish(client, round_code)
+        self.assertEqual(self.stats('Aa')['bootcamp'], 1)
+        unlocked = [legacy_fields(p) for p in self.received(client, Outgoing.LEGACY)]
+        self.assertIn(['\x08\x0e', str(self.world.find_player('Aa').id), '256', '1', '0'], unlocked)
 
     async def test_profile_shows_mode_stats_badges_and_title_stars(self):
         client = await self.join('Aa', 'room2')

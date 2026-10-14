@@ -34,7 +34,6 @@ BAN_VOTES = 8
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
 BOOTCAMP_RESPAWN_SECONDS = 2
-MIN_BOOTCAMP_PLAYERS = 4
 SURVIVOR_DEATH_POINTS = 1
 SURVIVOR_ALIVE_POINTS = 10
 
@@ -206,7 +205,7 @@ class Room:
                 record_stats(shaman, survivor_kills=1)
 
     def record_finish(self, player: Player, place: int) -> None:
-        if self.is_bootcamp and player.has_cheese and len(self.players) >= MIN_BOOTCAMP_PLAYERS:
+        if self.is_bootcamp and player.has_cheese:
             record_stats(player, bootcamp=1)
         elif self.is_racing:
             record_stats(player, racing_finished=1, racing_firsts=int(place == 1), racing_podiums=int(place <= 3))
