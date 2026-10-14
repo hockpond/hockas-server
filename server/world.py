@@ -9,6 +9,7 @@ from catalog import Catalog
 from room import Room
 from accounts import Accounts
 from fashion import Fashion
+from maps import Maps
 from social import Channels
 
 if TYPE_CHECKING:
@@ -16,8 +17,9 @@ if TYPE_CHECKING:
 
 
 class World:
-    def __init__(self, accounts: Accounts, catalog: Catalog):
+    def __init__(self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None):
         self.accounts, self.catalog = accounts, catalog
+        self.maps = maps or Maps()
         self.fashion = Fashion(accounts.path)
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
