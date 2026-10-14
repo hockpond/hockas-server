@@ -48,7 +48,7 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
         return client
 
     async def new_round(self, room_name: str, map_code: int) -> int:
-        room = self.world.rooms[room_name]
+        room = self.world.rooms['en-' + room_name]
         room.skip_to_map(map_code)
         await self.clients[0].settle()
         for client in self.clients:
@@ -81,7 +81,7 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_survivor(self):
         clients = [await self.join(name, 'survivor1') for name in ('Aa', 'Bb', 'Cc')]
-        room = self.world.rooms['survivor1']
+        room = self.world.rooms['en-survivor1']
         round_code = await self.new_round('survivor1', 5)
         before = {name: self.stats(name) for name in ('Aa', 'Bb', 'Cc')}
         shaman = next(p for p in room.players if p.is_shaman)
@@ -106,7 +106,7 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_defilante(self):
         clients = [await self.join(name, 'defilante1') for name in ('Aa', 'Bb', 'Cc')]
-        room = self.world.rooms['defilante1']
+        room = self.world.rooms['en-defilante1']
         before = self.stats('Aa')
         round_code = await self.new_round('defilante1', 1801)
         for _ in range(2):

@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING
 
 import captcha
+import communities
 import progress
 from achievements import account_titles
 from dispatch import handles
@@ -89,9 +90,18 @@ def on_handshake(player: Player, packet: PacketReader) -> None:
 
 @handles(Incoming.LANGUAGE)
 def on_language(player: Player, packet: PacketReader) -> None:
-    language = packet.utf()
-    player.language = language.lower()
-    player.send(Packet(Outgoing.LANGUAGE_OK).utf(language).utf(language).bool(False).bool(True).utf(''))
+    language = communities.find(packet.utf()) or communities.DEFAULT
+    player.language, player.community = language.code, language.community
+    player.send(Packet(Outgoing.LANGUAGE_OK).utf(language.code).utf(language.flag).bool(language.right_to_left)
+                .bool(True).utf(''))
+
+
+@handles(Incoming.LANGUAGE_LIST)
+def on_language_list(player: Player, packet: PacketReader) -> None:
+    reply = Packet(Outgoing.LANGUAGE_LIST).short(len(communities.LANGUAGES))
+    for language in communities.LANGUAGES:
+        reply.utf(language.code).utf(language.label).utf(language.flag)
+    player.send(reply)
 
 
 @handles(Incoming.CLIENT_ERROR)

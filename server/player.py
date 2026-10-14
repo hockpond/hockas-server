@@ -6,6 +6,7 @@ import logging
 import time
 from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
+import communities
 from dispatch import ROUTES
 from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
 from opcodes import Incoming
@@ -43,6 +44,7 @@ class Player:
         self.silence = 1
         self.silence_reason = ''
         self.language = 'en'
+        self.community = 'en'
         self.roles: List[int] = []
         self.playtime = 0
         self.connected_at = time.monotonic()
@@ -86,7 +88,7 @@ class Player:
     def join_room(self, name: str) -> None:
         if self.room:
             self.room.remove_player(self)
-        self.world.room(name).add_player(self)
+        self.world.room(communities.room_key(name, self.community)).add_player(self)
         social.on_room_changed(self)
 
     def save_inventory(self) -> None:
