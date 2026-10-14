@@ -9,6 +9,7 @@ from messages import send_message
 from opcodes import Outgoing
 from protocol import Packet
 from roles import Role, parse_role
+from nicknames import name_key
 
 if TYPE_CHECKING:
     from player import Player
@@ -77,7 +78,7 @@ def set_round_time(player: Player, argument: str) -> None:
 @command('respawn', roles=ADMIN)
 def respawn(player: Player, argument: str) -> None:
     room = player.room
-    target = player if not argument else next((p for p in room.players if p.name.lower() == argument.lower()), None) \
+    target = player if not argument else next((p for p in room.players if name_key(p.name) == name_key(argument)), None) \
         if room else None
     if not target:
         return send_message(player, f'<R>{argument} is not in this room.') if room else None
