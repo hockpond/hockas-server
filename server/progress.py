@@ -5,10 +5,13 @@ skill trees from the client's ShamanSkillTree.
 """
 from __future__ import annotations
 
-from typing import Dict, List, NamedTuple, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Tuple
+
+from roles import Role
 
 XP_PER_CHEESE = 20
 STARTING_TITLE = 0
+ADMIN_TITLES = [440, 442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 534]
 
 
 class SkillNode(NamedTuple):
@@ -63,9 +66,10 @@ def can_upgrade_skill(skills: Dict[int, int], skill_id: int, level: int) -> bool
     return False
 
 
-def unlocked_titles(cheese: int, firsts: int) -> List[int]:
+def unlocked_titles(cheese: int, firsts: int, roles: Iterable[int] = ()) -> List[int]:
     return ([STARTING_TITLE] + [title for needed, title in CHEESE_TITLES if cheese >= needed]
-            + [title for needed, title in FIRST_TITLES if firsts >= needed])
+            + [title for needed, title in FIRST_TITLES if firsts >= needed]
+            + (ADMIN_TITLES if Role.ADMIN in roles else []))
 
 
 def xp_to_next(level: int) -> int:

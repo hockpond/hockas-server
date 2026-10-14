@@ -5,6 +5,7 @@ import support
 from support import Client, block, client_hash, utf
 from catalog import Catalog
 from opcodes import Incoming, LoginResult, Outgoing, Tribulle
+import progress
 from roles import Role
 from server import start
 from accounts import Accounts
@@ -202,6 +203,33 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             ok.byte(), ok.int(), ok.bool()
             self.assertEqual([ok.byte() for _ in range(ok.byte())], [Role.MODERATOR, Role.MAPCREW])
         self.assertGreaterEqual(self.accounts.get('Mouse').playtime, 3700)
+
+    async def test_admin_titles_follow_the_admin_role(self):
+        self.accounts.create('Admin', '', client_hash(PASSWORD))
+        self.accounts.set_roles('Admin', [Role.ADMIN])
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Admin', PASSWORD))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            await client.send(Incoming.COMMAND, utf('titre 440'))
+            changed = await client.wait_for(Outgoing.TITLE_CHANGED)
+            self.assertEqual((changed.byte(), changed.short()), (0, 440))
+            await client.send(Incoming.COMMAND, utf('profil'))
+            profile = await client.wait_for(Outgoing.PROFILE)
+            profile.utf(), profile.take(10), profile.utf(), profile.utf(), profile.take(40)
+            self.assertEqual(profile.short(), 440)
+            titles = [(profile.short(), profile.byte())[0] for _ in range(profile.short())]
+            self.assertTrue(set(progress.ADMIN_TITLES) <= set(titles))
+        self.assertEqual(self.accounts.get('Admin').title, 440)
+        self.accounts.set_roles('Admin', [])
+        async with Client(self.port) as client:
+            await client.send(Incoming.LOGIN, login_body('Admin', PASSWORD))
+            await client.wait_for(Outgoing.JOINED_ROOM)
+            self.assertEqual(self.world.find_player('Admin').title, 0)
+            await client.send(Incoming.COMMAND, utf('profil'))
+            profile = await client.wait_for(Outgoing.PROFILE)
+            profile.utf(), profile.take(10), profile.utf(), profile.utf(), profile.take(40)
+            self.assertEqual(profile.short(), 0)
+            self.assertEqual([(profile.short(), profile.byte())[0] for _ in range(profile.short())], [0])
 
     async def test_time_mod_and_mapcrew_commands(self):
         self.accounts.create('Modo', '', client_hash(PASSWORD))
