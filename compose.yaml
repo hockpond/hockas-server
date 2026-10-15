@@ -3,7 +3,6 @@
 #   docker compose logs -f game
 #   docker compose down
 # The game server uses the same server/accounts.db (accounts and maps) as the non-Docker run.
-# Cloud: compose.cloud.yaml adds Caddy (Let's Encrypt) in front of the assets; see that file.
 # TLS: certs/ (tools/certs.py renew --name localhost) is mounted read-only; the server reloads renewed files.
 #   docker compose --profile certs run --rm certs    renews them from the signing CA in TFM_ISSUER (default ~/.tfm/ca)
 name: tfm
@@ -34,7 +33,7 @@ services:
         assets: ${TFM_ASSETS:-../tfm-assets}/assets
     image: tfm-server:local
     ports:
-      - "${TFM_GAME_BIND:-127.0.0.1}:11801:11801"
+      - "127.0.0.1:11801:11801"
     volumes:
       - type: bind
         source: ${TFM_DATA:-./server}
