@@ -1,0 +1,4 @@
+{$TFM_HOSTNAME} {
+	encode gzip
+	reverse_proxy assets:8801
+}
