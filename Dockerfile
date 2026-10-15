@@ -24,7 +24,7 @@ RUN groupadd --system --gid 10001 tfm \
  && useradd --system --uid 10001 --gid tfm --no-create-home --shell /usr/sbin/nologin tfm \
  && install --directory --owner tfm --group tfm /data
 COPY server/ server/
-COPY tools/certs.py tools/
+COPY tools/certs.py tools/maps_sync.py tools/
 USER tfm
 VOLUME /data
 EXPOSE 11801
