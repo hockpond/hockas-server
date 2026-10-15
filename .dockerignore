@@ -12,3 +12,4 @@ maps/
 certs/
 *.md
 .DS_Store
+tfm-assets/
