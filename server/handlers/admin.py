@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Optional
 
+from catalog import CODE_REWARDS
+from gift_codes import MAX_PER_BATCH, show
 from handlers.commands import command
 from messages import send_message
 from opcodes import Outgoing
@@ -136,6 +138,20 @@ def give(player: Player, argument: str, currency: str) -> None:
         total = player.world.accounts.add_shop_currency(account.name, currency == 'cheese', amount)
         name = account.name
     send_message(player, f'<V>{name}</V> <J>now has <BL>{total}</BL> {currency}.')
+
+
+@command('gencode', 'gencodes', roles=ADMIN)
+def generate_gift_codes(player: Player, argument: str) -> None:
+    words = argument.lower().split()
+    count = int(words[0]) if words and words[0].isdigit() else 1
+    reward = words[-1] if words and not words[-1].isdigit() else 'japan_expo'
+    if not 0 < count <= MAX_PER_BATCH or reward not in CODE_REWARDS or len(words) > 2:
+        return send_message(player, f'<R>/gencode [1-{MAX_PER_BATCH}] [{" | ".join(CODE_REWARDS)}]')
+    codes = player.world.gift_codes.generate(reward, count, player.name)
+    audit('gift_codes_generated', by=player.name, reward=reward, count=count)
+    send_message(player, f'<J>{count} {reward} code(s), single use, type them in /code:')
+    for code in codes:
+        send_message(player, f'<V>{show(code)}')
 
 
 @command('givecheese', roles=ADMIN)

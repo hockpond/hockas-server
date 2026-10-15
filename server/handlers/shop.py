@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from catalog import BANNER_PRICE
+from catalog import BANNER_PRICE, CODE_ONLY_CLOTHING, HIDDEN_UNLESS_OWNED
 from fashion import LIVE, PAST, Sale, discounted
 from dispatch import handles
 from inventory import DEFAULT_FUR_COLOR
@@ -27,8 +27,9 @@ def send_shop(player: Player) -> None:
         for color in colors or []:
             p.varint(color)
     p.int(len(catalog.clothing))
-    for item in catalog.clothing.values():
-        p.short(item.category).short(item.index).byte(item.color_slots).bool(False).byte(0)
+    for item_id, item in catalog.clothing.items():
+        kind = HIDDEN_UNLESS_OWNED if item_id in CODE_ONLY_CLOTHING else 0
+        p.short(item.category).short(item.index).byte(item.color_slots).bool(False).byte(kind)
         p.int(item.cheese_price).int(item.fraise_price).bool(False)
     outfits = player.world.fashion.shop_outfits()
     p.byte(len(outfits))
@@ -117,7 +118,7 @@ def on_open_shop(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.BUY_CLOTHING, saves_inventory=True)
 def on_buy_clothing(player: Player, packet: PacketReader) -> None:
     item_id, use_strawberries = packet.int(), packet.byte() == 1
-    item = player.world.catalog.clothing.get(item_id)
+    item = player.world.catalog.sold_clothing(item_id)
     if not item or item_id in player.inventory.clothing or not pay(
             player, use_strawberries, item.cheese_price, fraise_price(player, True, item_id, item.fraise_price)):
         return

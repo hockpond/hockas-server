@@ -6,7 +6,9 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Dict, List, Tuple
 
+from catalog import CODE_REWARDS, REWARD_NAMES
 from dispatch import handles
+from gift_codes import normalize
 from handlers.gameplay import kill
 from handlers.login import DEFAULT_ROOM
 from handlers.progression import choose_title, send_profile
@@ -14,6 +16,7 @@ from messages import broadcast_translated, send_message, send_translated
 from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader
 from roles import Role
+from security import audit
 from room import BAN_VOTES
 from nicknames import name_key
 
@@ -28,12 +31,14 @@ class Command:
 
 
 COMMANDS: Dict[str, Command] = {}
-CLIENT_COMMANDS = ('help', 'room', 'salonauto', 'roominfo', 'version', 'clavier', 'fullscreen', 'menu', 'music',
+CLIENT_COMMANDS = ('help', 'code', 'room', 'salonauto', 'roominfo', 'version', 'clavier', 'fullscreen', 'menu', 'music',
                    'nosouris', 'w', 'c', 't', 'tc', 'silence', 'silence*', 'clear', 'ignore', 'chat', 'friend', 'who',
                    'font', 'fontsize')
 MAX_LISTED_COMPLETIONS = 40
 STAFF = (Role.MAPCREW, Role.MODERATOR)
 MODERATORS = (Role.MODERATOR,)
+SHOWCASE_CLOTHING = 0
+SHOWCASE_SECONDS = 2.5
 
 
 def command(*names: str, roles: Tuple[Role, ...] = ()):
@@ -173,6 +178,36 @@ def profile(player: Player, argument: str) -> None:
 def title(player: Player, argument: str) -> None:
     if argument.isdigit() and not player.is_guest:
         choose_title(player, int(argument))
+
+
+def show_item(player: Player, item_id: int) -> None:
+    if player.room:
+        player.room.broadcast(Packet(Outgoing.SHOWCASE_ITEM).int(player.id).byte(SHOWCASE_CLOTHING).int(item_id))
+
+
+@command('codecadeau')
+def redeem_gift_code(player: Player, argument: str) -> None:
+    if player.is_guest:
+        return send_message(player, '<R>Create an account to use a code.')
+    gift_codes = player.world.gift_codes
+    code = gift_codes.get(argument)
+    if not code or code.redeemed_by:
+        audit('gift_code_refused', account=player.name, code=normalize(argument)[:32], used=bool(code))
+        return send_message(player, '<R>Invalid code.' if not code else '<R>This code has already been used.')
+    clothing = player.inventory.clothing
+    items = [item_id for item_id in CODE_REWARDS[code.reward] if item_id not in clothing]
+    if not items:
+        return send_message(player, '<R>You already have every item of this code.')
+    if not gift_codes.redeem(code.code, player.name):
+        return send_message(player, '<R>This code has already been used.')
+    for item_id in items:
+        clothing[item_id] = None
+    player.save_inventory()
+    loop = asyncio.get_running_loop()
+    for position, item_id in enumerate(items):
+        loop.call_later(position * SHOWCASE_SECONDS, show_item, player, item_id)
+    audit('gift_code_redeemed', account=player.name, code=code.code, reward=code.reward)
+    send_message(player, f'<J>Code accepted! Your {REWARD_NAMES[code.reward]} items are in the shop.')
 
 
 @command('ping')

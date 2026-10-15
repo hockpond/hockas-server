@@ -12,6 +12,9 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 - New accounts start with 0 cheese and 0 fraises; guests get 100 of each for their session.
 - `tools/set_role.py <account> [role ...]` gives staff roles (arbitre, moderator, admin, mapcrew, luateam, funcorp,
   fashion_squad); no roles removes them. The player must log in again. In game, admins can use `/setrole`.
+- Japan Expo items (Japanese headband, Japanese hand fan) are not sold: players get them by typing a single-use
+  code in `/code`. Generate codes with `tools/gen_codes.py [count]` (`--list` shows unused ones, `--db` as above) or,
+  in game, admin `/gencode [count]`.
 
 ## Layout
 
@@ -26,6 +29,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 | `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
 | `maps.py` | Extracted maps (`maps` table in the database) loaded at startup; rotations |
 | `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
+| `gift_codes.py` | single-use `/code` gift codes (`gift_codes` table) |
 | `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
 
 ## Security
