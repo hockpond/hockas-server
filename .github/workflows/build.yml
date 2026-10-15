@@ -1,16 +1,18 @@
-name: image
+# Reusable: tests (amd64) + the arm64 runtime image; pushes it to GHCR only when `push` is true.
+name: build
 
 on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      push:
+        type: boolean
+        default: false
+    outputs:
+      ref:
+        description: ghcr.io/hockpond/tfm-server@sha256:... (empty when not pushed)
+        value: ${{ jobs.build.outputs.ref }}
 
 permissions: {}
-
-concurrency:
-  group: image-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/hockpond/tfm-server
@@ -57,14 +59,14 @@ jobs:
           cache-from: type=gha,scope=test
           cache-to: type=gha,mode=max,scope=test
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
+        if: inputs.push
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # The VM is an Ampere A1 (arm64). One platform, no attestation manifests: one GHCR version per build.
-      - name: Build (arm64) and push
+      - name: Build (arm64)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -72,7 +74,7 @@ jobs:
           target: runtime
           build-contexts: assets=tfm-assets/assets
           platforms: linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ inputs.push }}
           provenance: false
           sbom: false
           tags: ${{ env.IMAGE }}:${{ github.sha }}
@@ -82,53 +84,7 @@ jobs:
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
       - id: ref
-        if: github.event_name != 'pull_request'
+        if: inputs.push
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: echo "ref=$IMAGE@$DIGEST" >> "$GITHUB_OUTPUT"
-
-  deploy:
-    needs: build
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    permissions: {}
-    concurrency:
-      group: deploy-tfm-server
-      cancel-in-progress: false
-    steps:
-      - id: app
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          app-id: ${{ vars.TFM_BOT_APP_ID }}
-          private-key: ${{ secrets.TFM_BOT_PRIVATE_KEY }}
-          owner: hockpond
-          repositories: tfm-infra
-          permission-contents: write
-          permission-pull-requests: write
-          permission-checks: read
-          permission-statuses: read
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hockpond/tfm-infra
-          token: ${{ steps.app.outputs.token }}
-      - name: Pin the image in tfm-infra (auto-merged PR)
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          APP_SLUG: ${{ steps.app.outputs.app-slug }}
-          REF: ${{ needs.build.outputs.ref }}
-          SHA: ${{ github.sha }}
-        run: scripts/deploy-pr.sh tfm-server "$REF" "$SHA"
-
-  cleanup:
-    needs: deploy
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    permissions:
-      packages: write
-    steps:
-      # GHCR private storage is 500 MB on GitHub Free: keep the last 5 builds (rollback range).
-      - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
-        with:
-          package-name: tfm-server
-          package-type: container
-          min-versions-to-keep: 5

@@ -1,0 +1,73 @@
+# Manual: Actions -> deploy -> Run workflow (main). Builds and pushes the image, pins its digest in tfm-infra
+# through a PR the hockpond-tfm-bot App merges once tfm-infra's checks pass, then prunes old GHCR versions.
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  main-only:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Deploys come from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::deploy runs only on main (got $GITHUB_REF)"
+          exit 1
+
+  build:
+    needs: main-only
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yml
+    with:
+      push: true
+    secrets: inherit
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.TFM_BOT_APP_ID }}
+          private-key: ${{ secrets.TFM_BOT_PRIVATE_KEY }}
+          owner: hockpond
+          repositories: tfm-infra
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hockpond/tfm-infra
+          token: ${{ steps.app.outputs.token }}
+      - name: Pin the image in tfm-infra (auto-merged PR)
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          REF: ${{ needs.build.outputs.ref }}
+          SHA: ${{ github.sha }}
+        run: scripts/deploy-pr.sh tfm-server "$REF" "$SHA"
+
+  cleanup:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      # GHCR private storage is 500 MB on GitHub Free: keep the last 5 builds (rollback range).
+      - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
+        with:
+          package-name: tfm-server
+          package-type: container
+          min-versions-to-keep: 5
