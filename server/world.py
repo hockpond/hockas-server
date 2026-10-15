@@ -9,6 +9,7 @@ from catalog import Catalog
 from room import Room
 from accounts import Accounts
 from fashion import Fashion
+from gift_codes import GiftCodes
 from maps import Maps
 from social import Channels
 from security import Throttle
@@ -26,6 +27,7 @@ class World:
         self.password_checks = asyncio.Semaphore(2)
         self.maps = maps or Maps()
         self.fashion = Fashion(accounts.path)
+        self.gift_codes = GiftCodes(accounts.path)
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
         self.stopped = asyncio.Event()

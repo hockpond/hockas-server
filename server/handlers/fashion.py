@@ -65,10 +65,10 @@ def send_sales_window(player: Player) -> None:
 
 def outfit_parts(player: Player, outfit: Outfit) -> List[Tuple[int, Optional[List[int]], int]]:
     """(item id, colours, fraise price) of each part the player doesn't own yet."""
-    catalog, owned = player.world.catalog.clothing, player.inventory.clothing
+    catalog, owned = player.world.catalog, player.inventory.clothing
     parts = []
     for item_id, colors in parse_look(outfit.look) or []:
-        item = catalog.get(item_id)
+        item = catalog.sold_clothing(item_id)
         if item and item_id not in owned:
             parts.append((item_id, colors, fraise_price(player, True, item_id, item.fraise_price)))
     return parts
@@ -92,7 +92,7 @@ def on_add_fashion_outfit(player: Player, packet: PacketReader) -> None:
         return
     starts = parse_date(date)
     parts = parse_look(look)
-    unknown = [item_id for item_id, _ in parts or [] if item_id not in player.world.catalog.clothing]
+    unknown = [item_id for item_id, _ in parts or [] if not player.world.catalog.sold_clothing(item_id)]
     if not name or len(name) > MAX_NAME:
         send_message(player, '<R>Outfit name missing or too long.')
     elif starts is None:
@@ -131,7 +131,7 @@ def on_add_fashion_sale(player: Player, packet: PacketReader) -> None:
     number = item[len(SHAMAN_PREFIX):] if shaman else item
     catalog = player.world.catalog
     item_id = int(number) if number.isdigit() else -1
-    clothing = not shaman and item_id in catalog.clothing
+    clothing = not shaman and catalog.sold_clothing(item_id) is not None
     starts, ends = parse_date(start), parse_date(end)
     if not clothing and item_id not in catalog.shaman:
         send_message(player, f'<R>Unknown item "{item}" (clothing id, or s + shaman item id).')

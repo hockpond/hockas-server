@@ -13,6 +13,7 @@ DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 FUR_CATEGORY = 22
 LAST_BUILT_IN_FUR = 217
 BANNER_PRICE = (500, 50)
+HIDDEN_UNLESS_OWNED = 10
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,11 @@ class CatalogItem:
 def clothing_id(category: int, index: int) -> int:
     """client: ClothingItemDef.computeShopItemId"""
     return category * 10000 + index + 10000 if index > 99 else category * 100 + index
+
+
+CODE_REWARDS = {'japan_expo': (clothing_id(1, 16), clothing_id(3, 32))}
+REWARD_NAMES = {'japan_expo': 'Japan Expo'}
+CODE_ONLY_CLOTHING = frozenset(item_id for items in CODE_REWARDS.values() for item_id in items)
 
 
 def split_clothing_id(item_id: int) -> tuple:
@@ -66,6 +72,9 @@ class Catalog:
             banners=data.get('banners', []),
             fur_badges=fur_badges,
         )
+
+    def sold_clothing(self, item_id: int) -> Optional[CatalogItem]:
+        return None if item_id in CODE_ONLY_CLOTHING else self.clothing.get(item_id)
 
     def fur_badge(self, item: CatalogItem) -> Optional[int]:
         return self.fur_badges.get(item.index) if item.category == FUR_CATEGORY else None

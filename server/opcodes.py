@@ -102,6 +102,7 @@ class Outgoing:
     SKILLS = (8, 22)
     TITLE_CHANGED = (100, 72)
     BADGE_UNLOCKED = (8, 42)
+    SHOWCASE_ITEM = (8, 44)
     UNLOCKED_EMOJIS = (144, 44)
     PRELOAD_FURS = (144, 34)
 
