@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Dict, List, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 from catalog import CODE_REWARDS, REWARD_NAMES
 from dispatch import handles
@@ -17,6 +17,8 @@ from opcodes import Incoming, Outgoing
 from protocol import Packet, PacketReader
 from roles import Role
 from security import audit
+import tribe
+import tribes
 from room import BAN_VOTES
 from nicknames import name_key
 
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 class Command:
     action: Callable[[Player, str], None]
     roles: Tuple[Role, ...] = ()
+    allowed: Optional[Callable[[Player], bool]] = None  # who may use it besides `roles`
 
 
 COMMANDS: Dict[str, Command] = {}
@@ -41,12 +44,12 @@ SHOWCASE_CLOTHING = 0
 SHOWCASE_SECONDS = 2.5
 
 
-def command(*names: str, roles: Tuple[Role, ...] = ()):
+def command(*names: str, roles: Tuple[Role, ...] = (), allowed: Optional[Callable[[Player], bool]] = None):
     def register(action: Callable[[Player, str], None]) -> Callable[[Player, str], None]:
         for name in names:
             if name in COMMANDS:
                 raise ValueError(f'/{name} is already registered')
-            COMMANDS[name] = Command(action, roles)
+            COMMANDS[name] = Command(action, roles, allowed)
         return action
     return register
 
@@ -57,18 +60,24 @@ def die(player: Player, argument: str) -> None:
         kill(player, player.room, death_type=0)
 
 
-@command('np', roles=STAFF)
+def loads_house_maps(player: Player) -> bool:
+    return tribe.has_house_right(player, tribes.LOAD_MAP)
+
+
+@command('np', roles=STAFF, allowed=loads_house_maps)
 def next_map(player: Player, argument: str) -> None:
     map_code = argument.lstrip('@')
     if not player.room:
         return
+    if not map_code and player.room.is_tribe_house:
+        map_code = str(player.room.house_map())
     if not map_code.isdigit():
         return send_message(player, '<R>/np @code')
     player.room.skip_to_map(int(map_code))
     send_message(player, f'<J>Map changed to <BL>@{map_code}</BL>.')
 
 
-@command('npp', roles=STAFF)
+@command('npp', roles=STAFF, allowed=loads_house_maps)
 def queue_map(player: Player, argument: str) -> None:
     if not player.room:
         return
@@ -80,7 +89,7 @@ def queue_map(player: Player, argument: str) -> None:
         broadcast_translated(player.room, 'ProchaineCarteAvecInfo', f'@{map_code}')
 
 
-@command('ch', roles=MODERATORS)
+@command('ch', roles=MODERATORS, allowed=loads_house_maps)
 def choose_shaman(player: Player, argument: str) -> None:
     room = player.room
     if not (room and argument):
@@ -96,7 +105,7 @@ def choose_shaman(player: Player, argument: str) -> None:
         broadcast_translated(room, 'ProchaineChamane', target.name)
 
 
-@command('sy', roles=MODERATORS)
+@command('sy', roles=MODERATORS, allowed=loads_house_maps)
 def choose_sync(player: Player, argument: str) -> None:
     room = player.room
     if not room:
@@ -107,14 +116,14 @@ def choose_sync(player: Player, argument: str) -> None:
     send_message(player, '<BV>' + room.sync_player.name)
 
 
-@command('sy?', roles=MODERATORS)
+@command('sy?', roles=MODERATORS, allowed=loads_house_maps)
 def show_sync(player: Player, argument: str) -> None:
     if player.room and player.room.sync_player:
         send_translated(player, 'SyncEnCours')
         send_message(player, '<BV>' + player.room.sync_player.name)
 
 
-@command('neige', roles=MODERATORS)
+@command('neige', roles=MODERATORS, allowed=loads_house_maps)
 def snow(player: Player, argument: str) -> None:
     if player.room:
         asyncio.create_task(player.room.snow())
@@ -255,7 +264,7 @@ def online_mapcrew(player: Player, argument: str) -> None:
 
 
 def can_use(player: Player, entry: Command) -> bool:
-    return not entry.roles or player.has_role(*entry.roles)
+    return not entry.roles or player.has_role(*entry.roles) or bool(entry.allowed and entry.allowed(player))
 
 
 def available_commands(player: Player) -> List[str]:

@@ -56,7 +56,9 @@ def send_profile(player: Player, name: str) -> None:
     role = profile_role(online.roles if online else account.roles)
     shown_title = account.title if account.title in titles else progress.STARTING_TITLE
     soulmate = online.soulmate if online else player.world.accounts.soulmate(account.name) or ''
-    p = Packet(Outgoing.PROFILE).utf(account.full_name).int(0).int(account.created).byte(role).byte(gender).utf('')
+    found = player.world.tribes.membership(account.name)
+    p = Packet(Outgoing.PROFILE).utf(account.full_name).int(0).int(account.created).byte(role).byte(gender)
+    p.utf(found[0].name if found else '')
     p.utf(soulmate)
     bootcamp = account.stats.get('bootcamp', 0)
     for stat in (0, 0, account.firsts, account.cheese, 0, bootcamp, 0, 0, 0, 0):  # ProfileWindow.showPlayerProfile order

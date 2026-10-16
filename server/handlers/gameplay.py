@@ -5,6 +5,7 @@ import time
 from typing import TYPE_CHECKING
 
 import communities
+import tribe
 from dispatch import handles
 from handlers.progression import CHEESE_PER_HOLE, reward_cheese
 from messages import PINK, send_translated
@@ -81,7 +82,7 @@ def on_entered_hole(player: Player, packet: PacketReader) -> None:
     player.has_finished = True
     room.finished_count += 1
     place = room.finished_count
-    if player.has_cheese:
+    if player.has_cheese and not room.is_tribe_house:  # official: nothing counts in tribe houses
         player.inventory.cheese += CHEESE_PER_HOLE
         player.save_inventory()
         player.send(Packet(Outgoing.CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
@@ -129,6 +130,8 @@ def on_join_room(player: Player, packet: PacketReader) -> None:
     if not name:
         return
     name = communities.room_key(name, language.community if language else player.community)
+    if not tribe.may_enter(player, name):
+        return
     room = player.world.rooms.get(name)
     if room and room.is_banned(player.name):
         return
