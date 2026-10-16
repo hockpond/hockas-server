@@ -4,7 +4,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from catalog import BANNER_PRICE, CODE_ONLY_CLOTHING, HIDDEN_UNLESS_OWNED
+import consumables
+from catalog import BANNER_PRICE, CODE_ONLY_CLOTHING, FUR_CATEGORY, HIDDEN_UNLESS_OWNED, split_clothing_id
 from fashion import LIVE, PAST, Sale, discounted
 from dispatch import handles
 from inventory import DEFAULT_FUR_COLOR
@@ -142,6 +143,8 @@ def on_equip_clothing(player: Player, packet: PacketReader) -> None:
     item_id = packet.int()
     if item_id in player.inventory.clothing:
         player.inventory.toggle_clothing(item_id)
+        if split_clothing_id(item_id)[0] == FUR_CATEGORY and player.timed.pop('costume', None):
+            consumables.save_timed(player)
         send_look(player)
 
 

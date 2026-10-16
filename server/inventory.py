@@ -8,6 +8,7 @@ from catalog import FUR_CATEGORY, CatalogItem, clothing_id, split_clothing_id
 
 STARTING_CHEESE, STARTING_FRAISE = 0, 0
 GUEST_CHEESE, GUEST_FRAISE = 100, 100
+STARTING_CONSUMABLES = {0: 10}  # 10 untradable yellow fireworks, like new official accounts
 CLOTHING_SLOTS = 12
 DEFAULT_FUR = 1
 DEFAULT_FUR_COLOR = 0x78583A

@@ -21,6 +21,7 @@ OTHER_PLACE_POINTS = 10
 MAX_CHAT_LENGTH = 255
 MAX_ROOM_NAME = 30
 FLAG_EMOTE = 10
+PIXELS_PER_UNIT = 30
 
 
 def kill(player: Player, room: Room, death_type: int) -> None:
@@ -34,10 +35,18 @@ def kill(player: Player, room: Room, death_type: int) -> None:
     room.end_round_if_everyone_done()
 
 
+def track_position(player: Player, movement: PacketReader) -> None:
+    right, left = movement.bool(), movement.bool()
+    player.x, player.y = movement.varint() * PIXELS_PER_UNIT // 100, movement.varint() * PIXELS_PER_UNIT // 100
+    if right != left:
+        player.facing_right = right
+
+
 @handles(Incoming.MOVEMENT)
 def on_movement(player: Player, packet: PacketReader) -> None:
     room = player.room_in_round(packet.varint())
     if room:
+        track_position(player, PacketReader(packet.rest()))
         # same fields the client sent (direction, position, speed...), prefixed with who moved
         room.broadcast(Packet(Outgoing.PLAYER_MOVEMENT).varint(player.id).raw(packet.rest()), except_player=player)
 

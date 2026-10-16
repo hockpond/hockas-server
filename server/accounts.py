@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from inventory import STARTING_CHEESE, STARTING_FRAISE
+from inventory import STARTING_CHEESE, STARTING_CONSUMABLES, STARTING_FRAISE
 from nicknames import base_name, random_tag, tagged
 from progress import STAT_COLUMNS
 
@@ -23,7 +23,8 @@ LISTS = ('friends', 'ignores')
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
                  'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
                  'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0, 'pbkdf2_rounds': LEGACY_PBKDF2_ROUNDS,
-                 'soulmate': "''",
+                 'soulmate': "''", 'consumables': "'{\"0\": 10}'", 'quickbar': "'[]'",
+                 'timed': "'{}'", 'rewards': "'{}'",
                  **{column: 0 for column in STAT_COLUMNS}}
 
 
@@ -68,6 +69,10 @@ class Account:
     playtime: int
     tag: int = 0
     stats: Dict[str, int] = field(default_factory=dict)
+    consumables: Dict[int, int] = field(default_factory=dict)
+    quickbar: List[int] = field(default_factory=list)
+    timed: dict = field(default_factory=dict)
+    rewards: dict = field(default_factory=dict)
 
     @property
     def full_name(self) -> str:
@@ -135,9 +140,9 @@ class Accounts:
                 raise EmailTaken(email)
             # explicit: older databases keep the previous starting balances as column defaults
             conn.execute('INSERT INTO accounts (name, email, salt, password, created, shop_cheese, shop_fraise, tag,'
-                         ' pbkdf2_rounds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                         ' pbkdf2_rounds, consumables) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                          (name, email or None, salt, stretch(client_hash, salt), int(time.time()), STARTING_CHEESE,
-                          STARTING_FRAISE, random_tag(), PBKDF2_ROUNDS))
+                          STARTING_FRAISE, random_tag(), PBKDF2_ROUNDS, json.dumps(STARTING_CONSUMABLES)))
 
     def authenticate(self, login: str, client_hash: str) -> Optional[str]:
         """Account name when `login` (name or email) and the password match."""
@@ -161,13 +166,17 @@ class Accounts:
         name = base_name(name)
         with self._connect() as conn:
             row = conn.execute('SELECT name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, shop_items,'
-                               ' skills, gender, roles, playtime, tag, ' + ', '.join(STAT_COLUMNS) + ' FROM accounts WHERE name = ?',
+                               ' skills, gender, roles, playtime, tag, consumables, quickbar, timed, rewards, ' +
+                               ', '.join(STAT_COLUMNS) +
+                               ' FROM accounts WHERE name = ?',
                                (name,)).fetchone()
         if not row:
             return None
         skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
         return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10], roles=json.loads(row[11]),
-                       playtime=row[12], tag=row[13], stats=dict(zip(STAT_COLUMNS, row[14:])))
+                       playtime=row[12], tag=row[13],
+                       consumables={int(i): n for i, n in json.loads(row[14]).items()}, quickbar=json.loads(row[15]),
+                       timed=json.loads(row[16]), rewards=json.loads(row[17]), stats=dict(zip(STAT_COLUMNS, row[18:])))
 
     def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
         """Adds to the totals and returns the new (cheese, firsts, xp)."""
@@ -206,6 +215,26 @@ class Accounts:
         name = base_name(name)
         with self._connect() as conn:
             conn.execute('UPDATE accounts SET skills = ? WHERE name = ?', (json.dumps(skills), name))
+
+    def save_consumables(self, name: str, consumables: Dict[int, int], quickbar: List[int]) -> None:
+        name = base_name(name)
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET consumables = ?, quickbar = ? WHERE name = ?',
+                         (json.dumps({str(i): n for i, n in sorted(consumables.items())}), json.dumps(quickbar), name))
+
+    def save_timed(self, name: str, timed: dict) -> None:
+        name = base_name(name)
+        with self._connect() as conn:
+            conn.execute('UPDATE accounts SET timed = ? WHERE name = ?', (json.dumps(timed), name))
+
+    def add_reward(self, name: str, kind: str, value: int) -> None:
+        name = base_name(name)
+        with self._connect() as conn:
+            row = conn.execute('SELECT rewards FROM accounts WHERE name = ?', (name,)).fetchone()
+            if row:
+                rewards = json.loads(row[0])
+                rewards[kind] = sorted(set(rewards.get(kind, [])) | {value})
+                conn.execute('UPDATE accounts SET rewards = ? WHERE name = ?', (json.dumps(rewards), name))
 
     def set_title(self, name: str, title: int) -> None:
         name = base_name(name)

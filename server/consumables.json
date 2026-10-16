@@ -1,0 +1,3028 @@
+{
+ "source": "https://transformice.fandom.com/wiki/Inventory + /wiki/Chest",
+ "items": [
+  {
+   "id": 0,
+   "name": "Yellow fireworks (untradable)",
+   "kind": "firework",
+   "category": 30,
+   "max": 80,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 1,
+   "name": "Pufferfish",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2,
+   "name": "Blue fireworks",
+   "kind": "firework",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 3,
+   "name": "Pink fireworks",
+   "kind": "firework",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 4,
+   "name": "Cheese tag",
+   "kind": "tag",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 5,
+   "name": "Ball",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 6,
+   "name": "Snowball",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 7,
+   "name": "Fortune cookie",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 8,
+   "name": "Pumpkin",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 9,
+   "name": "Skeleton",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 10
+   }
+  },
+  {
+   "id": 10,
+   "name": "Mistletoe",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 11,
+   "name": "Tombstone",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 12,
+   "name": "Vampire",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 33
+   }
+  },
+  {
+   "id": 13,
+   "name": "Christmas tree",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 35
+   }
+  },
+  {
+   "id": 14,
+   "name": "Snow",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 15,
+   "name": "Snowmouse",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 16,
+   "name": "Snowflake fireworks",
+   "kind": "firework",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 17,
+   "name": "Penguin",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 37
+   }
+  },
+  {
+   "id": 18,
+   "name": "Easter Bunny",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 16
+   }
+  },
+  {
+   "id": 19,
+   "name": "Milk carton",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 42
+   }
+  },
+  {
+   "id": 20,
+   "name": "Chicken",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 21,
+   "name": "Selfie",
+   "kind": "selfie",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 22,
+   "name": "Indiana Mouse",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 45
+   }
+  },
+  {
+   "id": 23,
+   "name": "Yellow fireworks",
+   "kind": "firework",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 24,
+   "name": "Fish",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 25,
+   "name": "Paper plane",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 26,
+   "name": "Paper ball",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 27,
+   "name": "Pumpkin",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 51
+   }
+  },
+  {
+   "id": 28,
+   "name": "Campfire",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 29,
+   "name": "Halloween letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 30,
+   "name": "Christmas letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 31,
+   "name": "Reindeer",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 2
+   }
+  },
+  {
+   "id": 32,
+   "name": "Zodiac sign",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 33,
+   "name": "Party horn",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 34,
+   "name": "Angel",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 3
+   }
+  },
+  {
+   "id": 35,
+   "name": "Hot air balloon",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 407,
+   "name": "Black-and-white cat",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 7
+   }
+  },
+  {
+   "id": 800,
+   "name": "Cheese coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 1500,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 801,
+   "name": "Fraise coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 1500,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2232,
+   "name": "Rainbow trail",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2234,
+   "name": "Jigglypuff's microphone",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2239,
+   "name": "Shop cheese counter",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2240,
+   "name": "Dragon",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 4
+   }
+  },
+  {
+   "id": 2241,
+   "name": "Valentine's Day letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2246,
+   "name": "Carnival dance",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2247,
+   "name": "Frog",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 5
+   }
+  },
+  {
+   "id": 2250,
+   "name": "Energy orb",
+   "kind": "throwable",
+   "category": 30,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2251,
+   "name": "Elisah",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 61
+   }
+  },
+  {
+   "id": 2252,
+   "name": "Green paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 5687614
+   }
+  },
+  {
+   "id": 2253,
+   "name": "Shaman coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2254,
+   "name": "Racing coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2255,
+   "name": "Dice",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2256,
+   "name": "Red paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 13188682
+   }
+  },
+  {
+   "id": 2257,
+   "name": "Golden ticket",
+   "kind": "coin",
+   "category": 10,
+   "max": 500,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2258,
+   "name": "Dinosaur",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 66
+   }
+  },
+  {
+   "id": 2259,
+   "name": "Playtime counter",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2260,
+   "name": "Survivor coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2261,
+   "name": "Bootcamp coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2262,
+   "name": "Parrot",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 6
+   }
+  },
+  {
+   "id": 2308,
+   "name": "Daisy",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 75
+   }
+  },
+  {
+   "id": 2330,
+   "name": "Garden letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2332,
+   "name": "Blue-tongued lizard",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 7
+   }
+  },
+  {
+   "id": 2340,
+   "name": "Ghost",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 8
+   }
+  },
+  {
+   "id": 2343,
+   "name": "Fraise fragment",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2346,
+   "name": "Rose petals",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2349,
+   "name": "Blue paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 5422075
+   }
+  },
+  {
+   "id": 2351,
+   "name": "St. Patrick's Day letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2378,
+   "name": "Leaves",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2379,
+   "name": "Orange paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 16745472
+   }
+  },
+  {
+   "id": 2437,
+   "name": "Bat",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 9
+   }
+  },
+  {
+   "id": 2439,
+   "name": "Reindeer",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 118
+   }
+  },
+  {
+   "id": 2444,
+   "name": "Cupid",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 10
+   }
+  },
+  {
+   "id": 2447,
+   "name": "Transformice Adventures tag",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2472,
+   "name": "Red ticket",
+   "kind": "coin",
+   "category": 10,
+   "max": 250,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2473,
+   "name": "Global event chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [],
+     "badges": [],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2474,
+   "name": "Christmas chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      127,
+      128,
+      129,
+      130,
+      240,
+      241,
+      242,
+      244,
+      245,
+      288,
+      289,
+      290,
+      291,
+      292,
+      293,
+      308,
+      309,
+      310,
+      311,
+      312,
+      350,
+      351,
+      352,
+      353,
+      354,
+      375,
+      376,
+      415,
+      429,
+      430,
+      431,
+      479,
+      480,
+      482,
+      491,
+      492,
+      531,
+      532,
+      533,
+      554,
+      555,
+      556,
+      566,
+      600,
+      601,
+      610,
+      611
+     ],
+     "badges": [
+      33,
+      34,
+      35,
+      174,
+      193,
+      225,
+      255,
+      257,
+      297,
+      338,
+      341,
+      397,
+      398,
+      399,
+      442,
+      487,
+      488,
+      532,
+      534
+     ],
+     "clothing": [
+      [
+       0,
+       189
+      ],
+      [
+       2,
+       68
+      ],
+      [
+       4,
+       64
+      ],
+      [
+       5,
+       123
+      ],
+      [
+       3,
+       86
+      ],
+      [
+       1,
+       57
+      ],
+      [
+       2,
+       138
+      ],
+      [
+       2,
+       159
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2475,
+   "name": "Hugging chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      380
+     ],
+     "badges": [
+      129,
+      272,
+      510
+     ],
+     "clothing": [
+      [
+       2,
+       60
+      ],
+      [
+       2,
+       151
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2476,
+   "name": "Dino chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      394,
+      395,
+      439,
+      540,
+      541
+     ],
+     "badges": [
+      364,
+      366
+     ],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2477,
+   "name": "Dragon chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      382,
+      383,
+      417,
+      418,
+      557
+     ],
+     "badges": [
+      131,
+      404,
+      495
+     ],
+     "clothing": [
+      [
+       0,
+       300
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2478,
+   "name": "Carnival chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      317,
+      318,
+      319,
+      385,
+      493,
+      553,
+      569
+     ],
+     "badges": [
+      0,
+      1,
+      133,
+      454
+     ],
+     "clothing": [
+      [
+       2,
+       98
+      ],
+      [
+       0,
+       283
+      ],
+      [
+       2,
+       158
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2479,
+   "name": "Rain chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      297,
+      386,
+      495
+     ],
+     "badges": [
+      134,
+      310
+     ],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2480,
+   "name": "Armageddon chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      336,
+      387,
+      573
+     ],
+     "badges": [
+      139,
+      181,
+      198
+     ],
+     "clothing": [
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2481,
+   "name": "Cooking chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      357,
+      389,
+      419,
+      438,
+      461,
+      572
+     ],
+     "badges": [
+      144,
+      464
+     ],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2482,
+   "name": "Fishing chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      253,
+      296,
+      298,
+      299,
+      335,
+      337,
+      338,
+      339,
+      340,
+      341,
+      342,
+      361,
+      362,
+      363,
+      403,
+      404,
+      405,
+      422,
+      460,
+      484,
+      506,
+      507,
+      547,
+      560,
+      561,
+      604,
+      605
+     ],
+     "badges": [
+      16,
+      17,
+      18,
+      50,
+      51,
+      158,
+      184,
+      209,
+      276,
+      324,
+      423,
+      515
+     ],
+     "clothing": [
+      [
+       2,
+       61
+      ],
+      [
+       5,
+       98
+      ],
+      [
+       2,
+       109
+      ],
+      [
+       4,
+       119
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2483,
+   "name": "Back to School chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      323,
+      360,
+      366,
+      367,
+      368,
+      369,
+      396,
+      410,
+      411,
+      485,
+      486,
+      487,
+      562,
+      563,
+      564
+     ],
+     "badges": [
+      57,
+      58,
+      59,
+      169,
+      281,
+      432
+     ],
+     "clothing": [
+      [
+       3,
+       72
+      ],
+      [
+       4,
+       84
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2484,
+   "name": "Halloween chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      287,
+      300,
+      301,
+      302,
+      303,
+      304,
+      305,
+      306,
+      307,
+      343,
+      344,
+      345,
+      346,
+      347,
+      348,
+      349,
+      371,
+      372,
+      373,
+      412,
+      413,
+      414,
+      426,
+      427,
+      428,
+      462,
+      488,
+      489,
+      508,
+      509,
+      510,
+      550,
+      551,
+      552,
+      565,
+      598,
+      599,
+      608,
+      609
+     ],
+     "badges": [
+      28,
+      29,
+      30,
+      64,
+      65,
+      170,
+      190,
+      218,
+      219,
+      221,
+      249,
+      290,
+      334,
+      390,
+      391,
+      435,
+      438,
+      482,
+      526
+     ],
+     "clothing": [
+      [
+       4,
+       44
+      ],
+      [
+       2,
+       64
+      ],
+      [
+       0,
+       232
+      ],
+      [
+       5,
+       120
+      ],
+      [
+       2,
+       117
+      ],
+      [
+       1,
+       61
+      ],
+      [
+       7,
+       152
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2485,
+   "name": "St. Patrick's Day chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      243,
+      388,
+      435,
+      436,
+      483
+     ],
+     "badges": [
+      142,
+      202,
+      264,
+      356,
+      498
+     ],
+     "clothing": [
+      [
+       3,
+       70
+      ],
+      [
+       5,
+       111
+      ],
+      [
+       7,
+       145
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2486,
+   "name": "Wizard chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      424,
+      425,
+      596,
+      597
+     ],
+     "badges": [
+      188,
+      477
+     ],
+     "clothing": [
+      [
+       4,
+       104
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2487,
+   "name": "Easter chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      254,
+      255,
+      295,
+      320,
+      321,
+      322,
+      355,
+      356,
+      358,
+      359,
+      393,
+      420,
+      421,
+      437,
+      539
+     ],
+     "badges": [
+      6,
+      7,
+      46,
+      47,
+      267,
+      357,
+      410,
+      502
+     ],
+     "clothing": [
+      [
+       2,
+       58
+      ],
+      [
+       2,
+       147
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2488,
+   "name": "Vegetable Garden chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      406,
+      407,
+      481,
+      505,
+      545,
+      546,
+      559,
+      574,
+      575
+     ],
+     "badges": [
+      161,
+      163,
+      240,
+      317,
+      373,
+      374,
+      418,
+      468,
+      469,
+      471
+     ],
+     "clothing": [
+      [
+       0,
+       182
+      ],
+      [
+       2,
+       76
+      ],
+      [
+       3,
+       84
+      ],
+      [
+       0,
+       265
+      ],
+      [
+       2,
+       131
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2489,
+   "name": "Epiphany chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      378,
+      416
+     ],
+     "badges": [
+      71
+     ],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2490,
+   "name": "Astrological chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      377,
+      607
+     ],
+     "badges": [
+      69,
+      522
+     ],
+     "clothing": [
+      [
+       2,
+       154
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2491,
+   "name": "Valentine's Day chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      210,
+      211,
+      212,
+      249,
+      250,
+      251,
+      294,
+      313,
+      314,
+      315,
+      316,
+      384,
+      432,
+      494,
+      536,
+      537,
+      558
+     ],
+     "badges": [
+      132,
+      182,
+      230,
+      261,
+      303,
+      345,
+      406,
+      449,
+      539
+     ],
+     "clothing": [
+      [
+       0,
+       210
+      ],
+      [
+       7,
+       133
+      ],
+      [
+       1,
+       67
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2492,
+   "name": "Groundhog chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      381,
+      433,
+      570
+     ],
+     "badges": [
+      130,
+      457
+     ],
+     "clothing": [
+      [
+       2,
+       123
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2493,
+   "name": "Hot Air Balloon chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      339,
+      379,
+      548,
+      549
+     ],
+     "badges": [
+      73,
+      386
+     ],
+     "clothing": []
+    }
+   }
+  },
+  {
+   "id": 2495,
+   "name": "Miscellaneous chest",
+   "kind": "chest",
+   "category": 20,
+   "max": 5,
+   "tradable": false,
+   "data": {
+    "rewards": {
+     "titles": [
+      364,
+      365,
+      370,
+      408,
+      409,
+      423,
+      478,
+      490,
+      542,
+      543,
+      544,
+      567,
+      568,
+      571,
+      602,
+      603,
+      606,
+      305,
+      306,
+      317
+     ],
+     "badges": [
+      293,
+      370,
+      505,
+      509,
+      33,
+      34,
+      35,
+      174,
+      193
+     ],
+     "clothing": [
+      [
+       2,
+       129
+      ],
+      [
+       5,
+       157
+      ],
+      [
+       6,
+       19
+      ],
+      [
+       22,
+       8
+      ],
+      [
+       22,
+       9
+      ],
+      [
+       22,
+       21
+      ],
+      [
+       22,
+       24
+      ],
+      [
+       22,
+       31
+      ],
+      [
+       22,
+       36
+      ],
+      [
+       22,
+       41
+      ],
+      [
+       22,
+       47
+      ],
+      [
+       5,
+       19
+      ],
+      [
+       22,
+       64
+      ],
+      [
+       6,
+       26
+      ],
+      [
+       22,
+       70
+      ],
+      [
+       22,
+       90
+      ],
+      [
+       6,
+       30
+      ],
+      [
+       22,
+       14
+      ],
+      [
+       22,
+       44
+      ],
+      [
+       22,
+       53
+      ],
+      [
+       22,
+       92
+      ],
+      [
+       22,
+       3
+      ],
+      [
+       22,
+       5
+      ],
+      [
+       22,
+       6
+      ],
+      [
+       22,
+       7
+      ],
+      [
+       22,
+       11
+      ],
+      [
+       22,
+       12
+      ],
+      [
+       22,
+       13
+      ],
+      [
+       22,
+       15
+      ],
+      [
+       22,
+       17
+      ],
+      [
+       22,
+       18
+      ],
+      [
+       22,
+       22
+      ],
+      [
+       6,
+       24
+      ],
+      [
+       7,
+       8
+      ],
+      [
+       1,
+       27
+      ],
+      [
+       6,
+       31
+      ],
+      [
+       4,
+       34
+      ],
+      [
+       6,
+       17
+      ],
+      [
+       0,
+       41
+      ],
+      [
+       0,
+       42
+      ],
+      [
+       0,
+       144
+      ],
+      [
+       4,
+       33
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       0,
+       63
+      ],
+      [
+       0,
+       90
+      ],
+      [
+       0,
+       127
+      ],
+      [
+       4,
+       24
+      ],
+      [
+       0,
+       142
+      ],
+      [
+       7,
+       5
+      ],
+      [
+       1,
+       29
+      ],
+      [
+       0,
+       154
+      ],
+      [
+       2,
+       11
+      ],
+      [
+       2,
+       26
+      ],
+      [
+       0,
+       84
+      ],
+      [
+       0,
+       113
+      ],
+      [
+       3,
+       55
+      ],
+      [
+       2,
+       36
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       1
+      ],
+      [
+       4,
+       19
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       5,
+       10
+      ],
+      [
+       5,
+       13
+      ],
+      [
+       5,
+       16
+      ],
+      [
+       0,
+       28
+      ],
+      [
+       0,
+       48
+      ],
+      [
+       0,
+       65
+      ],
+      [
+       0,
+       128
+      ],
+      [
+       5,
+       11
+      ],
+      [
+       2,
+       30
+      ],
+      [
+       5,
+       22
+      ],
+      [
+       7,
+       6
+      ],
+      [
+       5,
+       26
+      ],
+      [
+       1,
+       30
+      ],
+      [
+       5,
+       28
+      ],
+      [
+       3,
+       36
+      ],
+      [
+       0,
+       85
+      ],
+      [
+       4,
+       32
+      ],
+      [
+       2,
+       37
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       9
+      ],
+      [
+       0,
+       5
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       2,
+       19
+      ],
+      [
+       3,
+       20
+      ],
+      [
+       3,
+       2
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       3,
+       45
+      ],
+      [
+       5,
+       3
+      ],
+      [
+       5,
+       4
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       14
+      ],
+      [
+       0,
+       43
+      ],
+      [
+       3,
+       60
+      ],
+      [
+       7,
+       1
+      ],
+      [
+       7,
+       2
+      ],
+      [
+       7,
+       3
+      ],
+      [
+       7,
+       4
+      ],
+      [
+       7,
+       7
+      ],
+      [
+       5,
+       25
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       12
+      ],
+      [
+       2,
+       23
+      ],
+      [
+       0,
+       21
+      ],
+      [
+       4,
+       3
+      ],
+      [
+       4,
+       10
+      ],
+      [
+       4,
+       15
+      ],
+      [
+       2,
+       33
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": 2497,
+   "name": "Seashell",
+   "kind": "coin",
+   "category": 10,
+   "max": 500,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2498,
+   "name": "Present",
+   "kind": "misc",
+   "category": 100,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2502,
+   "name": "Puss in Boots",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 168
+   }
+  },
+  {
+   "id": 2503,
+   "name": "Minish",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 169
+   }
+  },
+  {
+   "id": 2504,
+   "name": "Defilante coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2505,
+   "name": "Shaman star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2506,
+   "name": "Racing star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2507,
+   "name": "Survivor star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2508,
+   "name": "Bootcamp star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2509,
+   "name": "Defilante star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2512,
+   "name": "Elf",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 174
+   }
+  },
+  {
+   "id": 2513,
+   "name": "Purple paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 11354851
+   }
+  },
+  {
+   "id": 2514,
+   "name": "Yellow paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 15910958
+   }
+  },
+  {
+   "id": 2515,
+   "name": "Bride",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 181
+   }
+  },
+  {
+   "id": 2516,
+   "name": "Groom",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 182
+   }
+  },
+  {
+   "id": 2520,
+   "name": "Ladybug",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 12
+   }
+  },
+  {
+   "id": 2522,
+   "name": "Leaf letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2523,
+   "name": "Male gardener",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 194
+   }
+  },
+  {
+   "id": 2524,
+   "name": "Female gardener",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 195
+   }
+  },
+  {
+   "id": 2531,
+   "name": "Mermaid",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 202
+   }
+  },
+  {
+   "id": 2532,
+   "name": "Donkey pi\u00f1ata",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 13
+   }
+  },
+  {
+   "id": 2533,
+   "name": "Ghost",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 211
+   }
+  },
+  {
+   "id": 2536,
+   "name": "Mrs Claus",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 218
+   }
+  },
+  {
+   "id": 2537,
+   "name": "Santa Claus",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 219
+   }
+  },
+  {
+   "id": 2538,
+   "name": "Snowman",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 220
+   }
+  },
+  {
+   "id": 2539,
+   "name": "Tiger",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 14
+   }
+  },
+  {
+   "id": 2540,
+   "name": "Cupid",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 224
+   }
+  },
+  {
+   "id": 2542,
+   "name": "Leprechaun",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 230
+   }
+  },
+  {
+   "id": 2543,
+   "name": "Blue bunny / Samson",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 231
+   }
+  },
+  {
+   "id": 2544,
+   "name": "White Rabbit",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 232
+   }
+  },
+  {
+   "id": 2545,
+   "name": "Derp pigeon",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 15
+   }
+  },
+  {
+   "id": 2548,
+   "name": "Dinosaur",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 16
+   }
+  },
+  {
+   "id": 2550,
+   "name": "Knight",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 242
+   }
+  },
+  {
+   "id": 2551,
+   "name": "Bee",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 17
+   }
+  },
+  {
+   "id": 2553,
+   "name": "Sea turtle",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 18
+   }
+  },
+  {
+   "id": 2554,
+   "name": "Whale shark",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 19
+   }
+  },
+  {
+   "id": 2556,
+   "name": "Seal",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 20
+   }
+  },
+  {
+   "id": 2557,
+   "name": "Christmas teddy bear",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 257
+   }
+  },
+  {
+   "id": 2573,
+   "name": "Chinese rabbit / Truffle",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 263
+   }
+  },
+  {
+   "id": 2575,
+   "name": "Grasshopper",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 21
+   }
+  },
+  {
+   "id": 2576,
+   "name": "Greenhouse letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2578,
+   "name": "Trampoline",
+   "kind": "throwable",
+   "category": 30,
+   "max": 10,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2579,
+   "name": "Ghost large box",
+   "kind": "throwable",
+   "category": 30,
+   "max": 10,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2580,
+   "name": "Seahorse",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 22
+   }
+  },
+  {
+   "id": 2581,
+   "name": "Beach letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2582,
+   "name": "Fishing wallpaper",
+   "kind": "wallpaper",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "wallpaper": "fishing"
+   }
+  },
+  {
+   "id": 2584,
+   "name": "Origami",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 284
+   }
+  },
+  {
+   "id": 2585,
+   "name": "Elisah postcard",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2586,
+   "name": "Owl",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 23
+   }
+  },
+  {
+   "id": 2588,
+   "name": "Vriska Serket",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 288
+   }
+  },
+  {
+   "id": 2589,
+   "name": "Preminger",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 287
+   }
+  },
+  {
+   "id": 2590,
+   "name": "Skeleton dog",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 24
+   }
+  },
+  {
+   "id": 2591,
+   "name": "Halloween letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2602,
+   "name": "Star",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 25
+   }
+  },
+  {
+   "id": 2603,
+   "name": "Holiday Spheal",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 294
+   }
+  },
+  {
+   "id": 2606,
+   "name": "Raccoon",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 26
+   }
+  },
+  {
+   "id": 2607,
+   "name": "GigaChad / Mewing",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 306
+   }
+  },
+  {
+   "id": 2609,
+   "name": "Cloud letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2612,
+   "name": "Japanese letter",
+   "kind": "letter",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {}
+  },
+  {
+   "id": 2614,
+   "name": "Baguette",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 313
+   }
+  },
+  {
+   "id": 2616,
+   "name": "Elisah wallpaper",
+   "kind": "wallpaper",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "wallpaper": "elisah"
+   }
+  },
+  {
+   "id": 2618,
+   "name": "Snail",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 27
+   }
+  },
+  {
+   "id": 2619,
+   "name": "Vegetable Garden wallpaper",
+   "kind": "wallpaper",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "wallpaper": "potager"
+   }
+  },
+  {
+   "id": 2620,
+   "name": "No-skill shaman coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2621,
+   "name": "No-skill shaman star coin",
+   "kind": "coin",
+   "category": 10,
+   "max": 200,
+   "tradable": false,
+   "data": {}
+  },
+  {
+   "id": 2622,
+   "name": "Fairy",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 28
+   }
+  },
+  {
+   "id": 2623,
+   "name": "Wizard wallpaper",
+   "kind": "wallpaper",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "wallpaper": "ecole"
+   }
+  },
+  {
+   "id": 2625,
+   "name": "Spider",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 29
+   }
+  },
+  {
+   "id": 2626,
+   "name": "Spirit",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 327
+   }
+  },
+  {
+   "id": 2628,
+   "name": "Ferret",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 30
+   }
+  },
+  {
+   "id": 2630,
+   "name": "Dragon",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 337
+   }
+  },
+  {
+   "id": 2632,
+   "name": "Red balloon",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 345
+   }
+  },
+  {
+   "id": 2633,
+   "name": "Party lion",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 31
+   }
+  },
+  {
+   "id": 2634,
+   "name": "White paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 16777215
+   }
+  },
+  {
+   "id": 2635,
+   "name": "Black paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 0
+   }
+  },
+  {
+   "id": 2637,
+   "name": "Pink paintbrush",
+   "kind": "paintbrush",
+   "category": 40,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "color": 16666812
+   }
+  },
+  {
+   "id": 2638,
+   "name": "Unicorn plushie",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 32
+   }
+  },
+  {
+   "id": 2640,
+   "name": "Buccaneer",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 353
+   }
+  },
+  {
+   "id": 2641,
+   "name": "Sailor",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 354
+   }
+  },
+  {
+   "id": 2642,
+   "name": "Fish",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 33
+   }
+  },
+  {
+   "id": 2643,
+   "name": "Worm",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 34
+   }
+  },
+  {
+   "id": 2647,
+   "name": "Ghostbusters",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 363
+   }
+  },
+  {
+   "id": 2648,
+   "name": "Clown",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 364
+   }
+  },
+  {
+   "id": 2650,
+   "name": "Fox",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 35
+   }
+  },
+  {
+   "id": 2652,
+   "name": "Cat",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 375
+   }
+  },
+  {
+   "id": 2654,
+   "name": "Chicken",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 382
+   }
+  },
+  {
+   "id": 2656,
+   "name": "Yoshi",
+   "kind": "costume",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "fur": 387
+   }
+  },
+  {
+   "id": 2657,
+   "name": "Rabbit",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 36
+   }
+  },
+  {
+   "id": 2659,
+   "name": "Octopus",
+   "kind": "pet",
+   "category": 50,
+   "max": 80,
+   "tradable": true,
+   "data": {
+    "pet": 37
+   }
+  }
+ ]
+}

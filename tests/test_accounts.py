@@ -90,6 +90,7 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual((account.shop_cheese, account.items, account.skills), (STARTING_CHEESE, {}, {}))
         self.assertEqual(account.gender, 0)
         self.assertEqual(account.full_name, 'Old#1234')
+        self.assertEqual((account.consumables, account.quickbar), ({0: 10}, []))
 
 
 if __name__ == '__main__':
