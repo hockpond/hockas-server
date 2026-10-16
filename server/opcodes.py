@@ -132,7 +132,7 @@ class Outgoing:
 
 
 class Tribulle:
-    CHANGE_GENDER = 10
+    CHANGE_GENDER = 120
     CHANGE_AVATAR = 13
     ADD_FRIEND = 18
     REMOVE_FRIEND = 20
