@@ -101,7 +101,7 @@ tfm-assets checkout.
 
 The server loads the `maps` table when it starts (restart it after extracting; `--db` picks another database). Each mode plays its official rotation (from the Transformice wiki), using extracted maps and falling back to vanilla when a category has none: normal rooms go P0/P1 → vanilla → P4 → P9 → P5 → P0/P1 → vanilla → P8 → P6 → P7 → P66; `vanilla` vanilla only; `racing` P17 (plus P27/P37/P38); `bootcamp` P3/P13; `survivor` P10/P11/P24; `defilante` P18. The map's category sets the shamans (none for P3/P7/P11/P13/P17/P18, two for P8/P24) and round time (racing 1 min, survivor 1:30, bootcamp 6 min with respawn after 2 s, others 2 min). Racing also has 4/3/2/1 points and a winner every 10 rounds. Any extracted map loads anywhere with `/np @code`.
 
-To copy maps to another server's database without touching accounts: `python tools/maps_sync.py export maps.json.gz`, then `python tools/maps_sync.py import maps.json.gz --db <other db>`. Import only adds and updates maps (a map already there keeps its author, nothing is removed). For the cloud VM, `tfm-infra/scripts/push-maps.sh` does both.
+To copy maps to another server's database without touching accounts: `python tools/maps_sync.py export maps.json.gz`, then `python tools/maps_sync.py import maps.json.gz --db <other db>`. Import only adds and updates maps (XML, author, category; nothing is removed). For the cloud VM, `tfm-infra/scripts/push-maps.sh` does both.
 
 To collect many maps without waiting for rounds: in the game type `/sala racing` once, then run `python tools/auto_rejoin.py` (default every 2 s for 30 min; `--every`, `--minutes`). It presses Enter, Up, Up, Enter in the game window so you hop to a new room each time; switch windows to pause, Esc to stop.
 
