@@ -44,6 +44,7 @@ class Player:
         self.collected_bonuses: Set[int] = set()
         self.gender = 0
         self.tribulle_online = False
+        self.tribe_window: Optional[bool] = None  # open: True lists offline members too
         self.soulmate = ''
         self.consumables: Dict[int, int] = dict(STARTING_CONSUMABLES)
         self.quickbar: List[int] = []

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import random
 import re
 import time
@@ -36,9 +37,10 @@ BAN_VOTES = 8
 INTERNATIONAL_FLAG = 'INT'
 BAN_SECONDS = 3600
 SNOW_SECONDS = 60
-BOOTCAMP_RESPAWN_SECONDS = 2
 SURVIVOR_DEATH_POINTS = 1
 SURVIVOR_ALIVE_POINTS = 10
+TRIBE_HOUSE_PREFIX = '*\x03'
+RESPAWN_SECONDS = 2
 
 # soulmate maps link mice two by two in player-list order
 def soulmates_first(players: List[Player]) -> List[Player]:
@@ -81,7 +83,17 @@ class Room:
         return OFFICIAL_ROOM.fullmatch(self.short_name.lstrip('*')) is not None
 
     @property
+    def is_tribe_house(self) -> bool:
+        return self.short_name.startswith(TRIBE_HOUSE_PREFIX)
+
+    def house_map(self) -> int:
+        tribe = self.world.tribes.find(self.short_name[len(TRIBE_HOUSE_PREFIX):])
+        return tribe.house_map if tribe else maps.DEFAULT_TRIBE_HOUSE_MAP
+
+    @property
     def mode(self) -> str:
+        if self.is_tribe_house:
+            return 'tribehouse'
         name = self.short_name.lower()
         return next((mode for mode in MODES if mode in name), 'normal')
 
@@ -235,6 +247,8 @@ class Room:
 
     def pick_map(self) -> int:
         """Next slot of the mode's rotation; a slot with no extracted maps plays a vanilla map."""
+        if self.is_tribe_house:
+            return self.house_map()
         rotation = maps.ROTATIONS[self.mode]
         self.rotation_slot = (self.rotation_slot + 1) % len(rotation)
         codes = [custom.code for custom in self.world.maps.in_categories(rotation[self.rotation_slot])]
@@ -243,6 +257,10 @@ class Room:
         return random.choice(codes) if codes else random.choice(VANILLA_MAPS)
 
     def pick_shamans(self, chosen: Optional[Player]) -> None:
+        if self.is_tribe_house:  # only a /ch shaman there
+            if chosen:
+                chosen.is_shaman = True
+            return
         count = min(maps.shamans(self.map_category), len(self.players) - 1)
         if count <= 0:
             return
@@ -251,9 +269,9 @@ class Room:
             player.is_shaman = True
 
     def respawn_later(self, player: Player) -> None:
-        """Bootcamp: mice come back at the start 2 seconds after dying or entering the hole."""
-        if self.is_bootcamp:
-            asyncio.get_running_loop().call_later(BOOTCAMP_RESPAWN_SECONDS, self.bring_back, player, self.round_code)
+        """Bootcamp and tribe houses: mice come back at the start 2 seconds after dying or entering the hole."""
+        if self.is_bootcamp or self.is_tribe_house:
+            asyncio.get_running_loop().call_later(RESPAWN_SECONDS, self.bring_back, player, self.round_code)
 
     def bring_back(self, player: Player, round_code: int) -> None:
         if player.room is self and round_code == self.round_code and not player.is_playing:
@@ -273,9 +291,12 @@ class Room:
         else:
             self.map_code = self.pick_map()
         self.custom_map = self.world.maps.get(self.map_code)
+        if self.is_tribe_house and self.map_code == maps.DEFAULT_TRIBE_HOUSE_MAP and not self.custom_map:
+            self.custom_map = maps.default_tribe_house()
         self.forced_next_map = self.queued_map = None
         self.round_started_at = time.monotonic() + countdown * COUNTDOWN_SECONDS
-        self.round_ends_at = self.round_started_at + self.round_seconds
+        # a tribe house keeps its map until /np
+        self.round_ends_at = math.inf if self.is_tribe_house else self.round_started_at + self.round_seconds
         self.finished_count = 0
         self.round_over.clear()
         for player in self.players:
@@ -309,7 +330,7 @@ class Room:
         self.round_over.set()
 
     def send_round_state(self, player: Player, countdown: bool = False) -> None:
-        seconds_left = max(1, int(self.round_ends_at - time.monotonic()))
+        seconds_left = 0 if math.isinf(self.round_ends_at) else max(1, int(self.round_ends_at - time.monotonic()))
         new_map = Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
         if self.custom_map:
             category = RACING if self.custom_map.is_racing else max(self.custom_map.category, 0)
@@ -337,7 +358,8 @@ class Room:
         self.players.append(player)
         player.room = self
         player.reset_round_state()
-        player.is_dead = len(self.players) > 1  # mid-round joiners spectate until the next round
+        # mid-round joiners spectate until the next round, except where mice respawn
+        player.is_dead = len(self.players) > 1 and not self.is_tribe_house
         flag = communities.flag(self.community) if self.community else INTERNATIONAL_FLAG
         player.send(Packet(Outgoing.JOINED_ROOM).bool(self.is_official).utf(self.name).utf(flag))
         if len(self.players) == 1:
@@ -378,8 +400,8 @@ class Room:
 
     def end_round_if_everyone_done(self) -> None:
         """The round ends once no non-shaman mouse is still playing; a lone shaman never blocks it.
-        Bootcamp mice respawn, so there only the timer ends the round."""
-        if self.is_bootcamp and self.players:
+        Bootcamp mice respawn, so there only the timer ends the round; a tribe house only changes map on /np."""
+        if (self.is_bootcamp or self.is_tribe_house) and self.players:
             return
         if not any(p.is_playing and not p.is_shaman for p in self.players):
             self.round_over.set()

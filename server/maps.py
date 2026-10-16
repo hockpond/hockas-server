@@ -1,6 +1,8 @@
 """Maps with their own XML (extracted from the official game by tools/extract_maps.py), kept in the `maps` table."""
 from __future__ import annotations
 
+import functools
+import os
 import sqlite3
 import zlib
 from contextlib import closing
@@ -14,6 +16,10 @@ BOOTCAMP_CATEGORIES = frozenset({3, 13})
 SURVIVOR_CATEGORIES = frozenset({10, 11, 24})
 NO_SHAMAN = frozenset({3, 7, 11, 13, 18}) | RACING_CATEGORIES
 DUAL_SHAMAN = frozenset({8, 24})
+TRIBE_HOUSE = 22
+DEFAULT_TRIBE_HOUSE_MAP = 0
+# the default tribe house (map code 0 in a tribe house), as served by the NoFileFound/Transformice open server
+DEFAULT_TRIBE_HOUSE_XML = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tribe_house.xml')
 # map rotations from the Transformice wiki (Map, Normal and game mode pages); a slot lists the categories it takes
 ROTATIONS = {
     'normal': ((0, 1), (VANILLA,), (4,), (9,), (5,), (0, 1), (VANILLA,), (8,), (6,), (7,), (66,)),
@@ -53,6 +59,12 @@ class CustomMap:
     @property
     def is_racing(self) -> bool:
         return self.category in RACING_CATEGORIES
+
+
+@functools.lru_cache(maxsize=None)
+def default_tribe_house() -> CustomMap:
+    with open(DEFAULT_TRIBE_HOUSE_XML, encoding='utf-8') as f:
+        return CustomMap(0, f.read().strip(), '', TRIBE_HOUSE)
 
 
 class Maps:

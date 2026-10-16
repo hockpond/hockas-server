@@ -1,4 +1,4 @@
-"""Server-wide state: rooms, player ids, the accounts and the shop catalog."""
+"""Server-wide state: rooms, player ids, the accounts, tribes and the shop catalog."""
 from __future__ import annotations
 
 import asyncio
@@ -12,6 +12,7 @@ from fashion import Fashion
 from gift_codes import GiftCodes
 from maps import Maps
 from social import Channels
+from tribes import Tribes
 from security import Throttle
 from nicknames import name_key
 
@@ -28,11 +29,14 @@ class World:
         self.maps = maps or Maps()
         self.fashion = Fashion(accounts.path)
         self.gift_codes = GiftCodes(accounts.path)
+        self.tribes = Tribes(accounts.path)
         self.rooms: Dict[str, Room] = {}
         self._player_ids = itertools.count(1)
         self.stopped = asyncio.Event()
         self.channels = Channels()
         self.proposals: Dict[str, str] = {}
+        self.tribe_invites: Dict[str, Dict[str, int]] = {}  # invitee -> inviter -> tribe id
+        self.house_invites: Dict[str, Set[int]] = {}  # guest -> tribe ids
         self.trade_requests: Dict[int, int] = {}
         self.shutdown_task: Optional[asyncio.Task] = None
 

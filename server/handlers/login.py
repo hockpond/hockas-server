@@ -22,6 +22,7 @@ from player import GUEST_NAME, GUEST_PREFIX
 from protocol import Packet, PacketReader, legacy_packet
 from accounts import EmailTaken, NameTaken
 import social
+import tribe
 from nicknames import base_name
 from security import audit
 
@@ -87,6 +88,8 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         send_level(player)
     player.send(Packet(Outgoing.SERVER_TIME).int(int(time.time())))
     send_promotions(player)
+    if not tribe.may_enter(player, communities.room_key(room, player.community)):
+        room = DEFAULT_ROOM
     player.join_room(room)
     social.on_login(player)
     consumables.send_inventory(player)

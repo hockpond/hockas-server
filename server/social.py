@@ -1,4 +1,4 @@
-"""Tribulle 2 (60,3): gender, friends, marriage, blacklist, whispers and chat channels."""
+"""Tribulle 2 (60,3): gender, friends, marriage, blacklist, whispers and chat channels (tribes: tribe.py)."""
 from __future__ import annotations
 
 import logging
@@ -153,18 +153,21 @@ def on_login(player: Player) -> None:
     packet = tribulle(Tribulle.CONNECTION_INFO).byte(player.gender).int(0)
     friend_list(packet, player)
     names(packet, ignored_names(player))
-    player.send(packet.utf('').int(0).utf('').int(0).utf('').int(0))
+    player.send(tribe.info(packet, tribe.membership(player)))
     if is_registered(player):
         player.tribulle_online = True
         tell_friends(player, Tribulle.FRIEND_CONNECTED)
+        tribe.on_connected(player)
 
 
 def on_room_changed(player: Player) -> None:
     if player.tribulle_online:
         tell_friends(player)
+        tribe.on_room_changed(player)
 
 
 def on_logout(player: Player) -> None:
+    player.world.house_invites.pop(name_key(player.name), None)
     for name in player.world.channels.joined_by(player):
         player.world.channels.leave(name, player)
     if not player.tribulle_online:
@@ -176,6 +179,7 @@ def on_logout(player: Player) -> None:
         del proposals[proposer]
     player.world.accounts.set_last_seen(player.name, int(time.time()))
     tell_friends(player, Tribulle.FRIEND_DISCONNECTED)
+    tribe.on_disconnected(player)
 
 
 def change_gender(player: Player, sequence: int, gender: int) -> None:
@@ -380,10 +384,6 @@ def channel_members(player: Player, sequence: int, name: str) -> None:
     player.send(names(packet, [member.name for member in members]))
 
 
-def tribe_message(player: Player, sequence: int, message: str) -> None:
-    result(player, Tribulle.TRIBE_MESSAGE_RESULT, sequence, Tribulle.NOT_IN_TRIBE)
-
-
 REQUESTS = {
     Tribulle.CHANGE_GENDER: lambda p, r: change_gender(p, r.int(), r.byte()),
     Tribulle.CHANGE_AVATAR: lambda p, r: change_avatar(p, r.int(), r.int()),
@@ -403,7 +403,6 @@ REQUESTS = {
     Tribulle.LEAVE_CHANNEL: lambda p, r: leave_channel(p, r.int(), r.utf()),
     Tribulle.SEND_CHANNEL_MESSAGE: lambda p, r: channel_message(p, r.int(), r.utf(), r.utf()),
     Tribulle.CHANNEL_MEMBERS: lambda p, r: channel_members(p, r.int(), r.utf()),
-    Tribulle.SEND_TRIBE_MESSAGE: lambda p, r: tribe_message(p, r.int(), r.utf()),
 }
 
 
@@ -412,5 +411,8 @@ def handle(player: Player, packet: PacketReader) -> None:
     request = REQUESTS.get(code)
     if request:
         request(player, packet)
-    else:
+    elif not tribe.handle(player, code, packet):
         log.debug('   unhandled tribulle code %d', code)
+
+
+import tribe  # noqa: E402  (last: tribe imports the helpers above)
