@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set
 from achievements import add_first, gain_xp, record_stats
 from funcorp import FunCorp
 import communities
+import consumables
 import maps
 from maps import RACING, VANILLA, CustomMap
 from progress import XP_PER_SURVIVAL
@@ -319,6 +320,8 @@ class Room:
         player.send(new_map.bool(False).bool(False).bool(False).bool(False).int(0))
         player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
                     .raw(b''.join(p.player_info() for p in soulmates_first(self.players))))
+        for pet in filter(None, map(consumables.pet_packet, self.players)):
+            player.send(pet)
         shaman_ids = [p.id for p in self.players if p.is_shaman] + [0, 0]
         player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
@@ -344,6 +347,7 @@ class Room:
         self.send_round_state(player)
         self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True),
                        except_player=player)
+        self.broadcast_pet(player)
         self.funcorp.apply(player)
 
     def respawn(self, player: Player) -> None:
@@ -351,6 +355,12 @@ class Room:
         if player.is_playing:
             self.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_LEFT, player.id))
             self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True))
+            self.broadcast_pet(player)
+
+    def broadcast_pet(self, player: Player) -> None:
+        pet = consumables.pet_packet(player)
+        if pet:
+            self.broadcast(pet)
 
     def remove_player(self, player: Player) -> None:
         self.players.remove(player)

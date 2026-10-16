@@ -53,7 +53,8 @@ def record_stats(player: Player, **deltas: int) -> None:
 
 
 def account_titles(account: Account, roles: Iterable[int]) -> Dict[int, int]:
-    return progress.unlocked_titles(account.cheese, account.firsts, roles, account.stats.get('bootcamp', 0))
+    titles = progress.unlocked_titles(account.cheese, account.firsts, roles, account.stats.get('bootcamp', 0))
+    return {**{title: 1 for title in account.rewards.get('titles', [])}, **titles}
 
 
 def add_first(player: Player) -> None:

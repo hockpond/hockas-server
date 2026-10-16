@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set
 
 import communities
 from dispatch import ROUTES
-from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, Inventory
+import consumables
+from inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE, STARTING_CONSUMABLES, Inventory
 from opcodes import Incoming
 from protocol import Packet, PacketReader, frame, read_frame
 from roles import Role
@@ -44,6 +45,13 @@ class Player:
         self.gender = 0
         self.tribulle_online = False
         self.soulmate = ''
+        self.consumables: Dict[int, int] = dict(STARTING_CONSUMABLES)
+        self.quickbar: List[int] = []
+        self.trade: Optional[consumables.Trade] = None
+        self.x = self.y = 0
+        self.facing_right = True
+        self.timed: dict = {}
+        self.paint_color: Optional[int] = None
         self.silence = 1
         self.silence_reason = ''
         self.language = 'en'
@@ -96,6 +104,7 @@ class Player:
         self.writer.write(frame(packet))
 
     def join_room(self, name: str) -> None:
+        consumables.forget(self)
         if self.room:
             self.room.remove_player(self)
         self.world.room(communities.room_key(name, self.community)).add_player(self)
@@ -106,6 +115,11 @@ class Player:
             self.world.accounts.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
                                             self.inventory.to_dict(self.world.catalog.fur_badges))
 
+    def look_string(self) -> str:
+        costume = consumables.active(self, 'costume')
+        look = self.inventory.look_string()
+        return look if costume is None else f'{costume};' + look.split(';', 1)[1]
+
     def player_info(self) -> bytes:
         """One entry of the player list (client: PlayerInfo); field order must match it exactly."""
         effects = self.room.funcorp.get(self) if self.room else None
@@ -115,7 +129,7 @@ class Player:
                      .byte(self.title_stars)
                      .byte(self.gender)
                      .utf('')                        # avatar
-                     .utf(self.inventory.look_string())
+                     .utf(self.look_string())
                      .bool(False)
                      .int(DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color)
                      .int(SHAMAN_COLOR)
@@ -144,6 +158,7 @@ class Player:
             if not self.is_guest:
                 self.world.accounts.add_playtime(self.name, self.session_seconds())
             social.on_logout(self)
+            consumables.forget(self)
             if self.room:
                 self.room.remove_player(self)
 

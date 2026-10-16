@@ -65,7 +65,7 @@ def send_profile(player: Player, name: str) -> None:
     for title, stars in titles.items():
         p.short(title).byte(stars)
     p.utf(look).short(progress.level_of(account.xp))
-    badges = sorted(set(badges) | set(progress.stat_badges(account.stats)))
+    badges = sorted(set(badges) | set(progress.stat_badges(account.stats)) | set(account.rewards.get('badges', [])))
     p.short(len(badges) * 2)
     for badge in badges:
         p.short(badge).short(1)

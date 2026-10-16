@@ -1,10 +1,12 @@
-"""Admin commands: server shutdown, round time, respawn, roles and currency."""
+"""Admin commands: server shutdown, round time, respawn, roles, currency and consumables."""
 from __future__ import annotations
 
 import asyncio
 from typing import TYPE_CHECKING, Optional
 
+import consumables
 from catalog import CODE_REWARDS
+from consumables import CATALOG
 from gift_codes import MAX_PER_BATCH, show
 from handlers.commands import command
 from messages import send_message
@@ -162,3 +164,20 @@ def give_cheese(player: Player, argument: str) -> None:
 @command('givefraises', 'givestrawberries', roles=ADMIN)
 def give_fraises(player: Player, argument: str) -> None:
     give(player, argument, 'fraises')
+
+@command('giveitem', 'giveitems', roles=ADMIN)
+def give_item(player: Player, argument: str) -> None:
+    words = argument.split()
+    if len(words) not in (2, 3) or not (words[1].isdigit() or words[1].lower() == 'all') or             (len(words) == 3 and not words[2].lstrip('-').isdigit()):
+        return send_message(player, '<R>/giveitem <player> <item id | all> [amount]')
+    target = player.world.find_player(words[0])
+    if not target or target.is_guest:
+        return send_message(player, f'<R>{words[0]} is not online.')
+    ids = sorted(CATALOG) if words[1].lower() == 'all' else [int(words[1])]
+    if ids[0] not in CATALOG:
+        return send_message(player, f'<R>Unknown item {words[1]}.')
+    amount = int(words[2]) if len(words) == 3 else 1
+    for item_id in ids:
+        consumables.give(target, item_id, amount)
+    what = f'{len(ids)} items' if len(ids) > 1 else CATALOG[ids[0]].name
+    send_message(player, f'<V>{target.name}</V> <J>got <BL>{amount}</BL> x {what}.')

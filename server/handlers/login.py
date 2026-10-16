@@ -9,6 +9,7 @@ import time
 from typing import TYPE_CHECKING
 
 import captcha
+import consumables
 import communities
 import progress
 from achievements import account_titles
@@ -67,6 +68,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
         player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
         player.soulmate = player.world.accounts.soulmate(name) or ''
+        player.consumables, player.quickbar, player.timed = account.consumables, account.quickbar, account.timed
         titles = account_titles(account, player.roles)
         if player.title not in titles:
             player.title = progress.STARTING_TITLE
@@ -87,6 +89,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
     send_promotions(player)
     player.join_room(room)
     social.on_login(player)
+    consumables.send_inventory(player)
 
 
 @handles(Incoming.HANDSHAKE)

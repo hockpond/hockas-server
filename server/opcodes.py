@@ -49,6 +49,16 @@ class Incoming:
     MEEP = (8, 39)
     TRANSFORM = (27, 11)
 
+    OPEN_INVENTORY = (31, 1)
+    USE_CONSUMABLE = (31, 3)
+    EQUIP_CONSUMABLE = (31, 4)
+    TRADE_REQUEST = (31, 5)
+    TRADE_DECLINE = (31, 6)
+    TRADE_CHANGE_ITEM = (31, 8)
+    TRADE_READY = (31, 9)
+    PAINT = (100, 40)
+    SEND_LETTER = (28, 15)
+
     UNLOGGED = frozenset({(26, 26), MOVEMENT, (8, 30), (26, 13), (100, 2), LOGIN, CREATE_ACCOUNT})
 
 
@@ -103,6 +113,21 @@ class Outgoing:
     TITLE_CHANGED = (100, 72)
     BADGE_UNLOCKED = (8, 42)
     SHOWCASE_ITEM = (8, 44)
+    INVENTORY = (31, 1)
+    CONSUMABLE_COUNT = (31, 2)
+    CONSUMABLE_USED = (31, 3)
+    TRADE_INVITE = (31, 5)
+    TRADE_CANCELLED = (31, 6)
+    TRADE_STARTED = (31, 7)
+    TRADE_ITEM = (31, 8)
+    TRADE_READY = (31, 9)
+    TRADE_DONE = (31, 10)
+    PAINT = (100, 40)
+    ITEM_RECEIVED = (100, 67)
+    PET = (100, 70)
+    BADGE_BALLOON = (100, 71)
+    WALLPAPER = (144, 47)
+    LETTER = (28, 15)
     UNLOCKED_EMOJIS = (144, 44)
     PRELOAD_FURS = (144, 34)
 

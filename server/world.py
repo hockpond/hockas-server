@@ -33,6 +33,7 @@ class World:
         self.stopped = asyncio.Event()
         self.channels = Channels()
         self.proposals: Dict[str, str] = {}
+        self.trade_requests: Dict[int, int] = {}
         self.shutdown_task: Optional[asyncio.Task] = None
 
     def next_player_id(self) -> int:
