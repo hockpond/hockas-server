@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import unittest
 
 import support
@@ -26,7 +27,7 @@ class AccountsTest(unittest.TestCase):
         self.assertIsNone(self.accounts.authenticate('nobody', 'hash'))
 
     def test_password_is_not_stored_as_sent(self):
-        with sqlite3.connect(self.accounts.path) as conn:
+        with closing(sqlite3.connect(self.accounts.path)) as conn:
             stored = conn.execute('SELECT password FROM accounts').fetchone()[0]
         self.assertNotIn(b'hash', stored)
         self.assertEqual(len(stored), 32)
@@ -62,10 +63,25 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual((account.roles, account.playtime), ([5, 11], 42))
 
 
+    def test_marriage(self):
+        self.accounts.create('Other', '', 'x')
+        self.accounts.create('Third', '', 'x')
+        self.assertIsNone(self.accounts.soulmate('Mouse'))
+        self.assertFalse(self.accounts.marry('Mouse', 'mouse'))
+        self.assertFalse(self.accounts.marry('Mouse', 'Nobody'))
+        self.assertTrue(self.accounts.marry('mouse', 'other#1234'))
+        self.assertEqual(self.accounts.soulmate('Mouse').split('#')[0], 'Other')
+        self.assertEqual(self.accounts.soulmate('Other').split('#')[0], 'Mouse')
+        self.assertFalse(self.accounts.marry('Third', 'Other'))
+        self.assertEqual(self.accounts.divorce('Other').split('#')[0], 'Mouse')
+        self.assertIsNone(self.accounts.soulmate('Mouse'))
+        self.assertIsNone(self.accounts.divorce('Mouse'))
+
+
 class MigrationTest(unittest.TestCase):
     def test_first_schema_gets_upgraded(self):
         path = support.temp_db_path(self)
-        with sqlite3.connect(path) as conn:
+        with closing(sqlite3.connect(path)) as conn, conn:
             conn.execute('CREATE TABLE accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
                          ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB)')
             conn.execute("INSERT INTO accounts VALUES ('Old', NULL, x'00', x'00')")

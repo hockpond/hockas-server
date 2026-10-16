@@ -6,6 +6,7 @@ from accounts import Accounts
 from catalog import Catalog
 from opcodes import Incoming, Outgoing, Tribulle
 from protocol import PacketReader
+from room import soulmates_first
 from server import start
 from social import FRIENDS, IGNORES, SILENCE_FRIENDS
 from world import World
@@ -244,6 +245,88 @@ class SocialTest(unittest.IsolatedAsyncioTestCase):
         mouse = await self.connect('Mouse')
         await self.send(mouse, Tribulle.SEND_TRIBE_MESSAGE, 1, 'hi tribe')
         self.assertEqual(self.outcome(mouse, Tribulle.TRIBE_MESSAGE_RESULT), Tribulle.NOT_IN_TRIBE)
+
+
+    async def test_marriage(self):
+        mouse = await self.connect('Mouse')
+        friend = await self.connect('Friend')
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 1, 'Nobody')
+        self.assertEqual(self.outcome(mouse, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.NOT_CONNECTED)
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 2, 'mouse')
+        self.assertEqual(self.outcome(mouse, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.IMPOSSIBLE)
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 3, 'friend')
+        self.assertEqual(self.outcome(mouse, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.last(friend, Tribulle.MARRIAGE_PROPOSED).utf(), 'Mouse#1234')
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 4, 'Friend')
+        self.assertEqual(self.outcome(mouse, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.PROPOSAL_PENDING)
+
+        await self.send(friend, Tribulle.ANSWER_MARRIAGE, 1, 'Mouse#1234', b'\x01')
+        await mouse.settle()
+        self.assertEqual(self.outcome(friend, Tribulle.ANSWER_MARRIAGE_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.last(mouse, Tribulle.MARRIED).utf(), 'Friend#1234')
+        self.assertEqual(self.last(friend, Tribulle.MARRIED).utf(), 'Mouse#1234')
+        soulmate = read_friend(self.last(mouse, Tribulle.FRIEND_LIST))
+        self.assertEqual((soulmate['name'], soulmate['mutual'], soulmate['online']), ('Friend#1234', 1, 1))
+        self.assertEqual(self.accounts.soulmate('Friend'), 'Mouse#1234')
+
+        await self.send(friend, Tribulle.ANSWER_MARRIAGE, 2, 'Mouse', b'\x01')
+        self.assertEqual(self.outcome(friend, Tribulle.ANSWER_MARRIAGE_RESULT), Tribulle.NOT_CONNECTED)
+        third = await self.connect('Third')
+        await self.send(third, Tribulle.PROPOSE_MARRIAGE, 1, 'Mouse')
+        self.assertEqual(self.outcome(third, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.ALREADY_MARRIED)
+
+        await mouse.send(Incoming.COMMAND, utf('profil'))
+        profile = await mouse.wait_for(Outgoing.PROFILE)
+        profile.utf(), profile.int(), profile.int(), profile.byte(), profile.byte(), profile.utf()
+        self.assertEqual(profile.utf(), 'Friend#1234')
+
+        await mouse.__aexit__()
+        self.clients.remove(mouse)
+        mouse = await self.connect('Mouse')
+        info = self.last(mouse, Tribulle.CONNECTION_INFO)
+        info.byte(), info.int()
+        self.assertEqual(read_friend(info)['name'], 'Friend#1234')
+
+        friend_id = self.accounts.contact_info('Friend').id
+        await self.send(mouse, Tribulle.REQUEST_DIVORCE, 5)
+        await friend.settle()
+        self.assertEqual(self.outcome(mouse, Tribulle.DIVORCE_RESULT), Tribulle.SUCCESS)
+        notice = self.last(mouse, Tribulle.DIVORCED)
+        self.assertEqual((notice.utf(), notice.byte()), ('Friend#1234', 1))
+        self.assertEqual(self.last(mouse, Tribulle.FRIEND_REMOVED).int(), friend_id)
+        notice = self.last(friend, Tribulle.DIVORCED)
+        self.assertEqual((notice.utf(), notice.byte()), ('Mouse#1234', 0))
+        self.assertIsNone(self.accounts.soulmate('Friend'))
+        await self.send(mouse, Tribulle.REQUEST_DIVORCE, 6)
+        self.assertEqual(self.outcome(mouse, Tribulle.DIVORCE_RESULT), Tribulle.IMPOSSIBLE)
+
+    async def test_marriage_refused_and_expired(self):
+        mouse = await self.connect('Mouse')
+        friend = await self.connect('Friend')
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 1, 'Friend')
+        await self.send(friend, Tribulle.ANSWER_MARRIAGE, 1, 'Mouse', b'\x00')
+        await mouse.settle()
+        self.assertEqual(self.outcome(friend, Tribulle.ANSWER_MARRIAGE_RESULT), Tribulle.SUCCESS)
+        self.assertEqual(self.last(mouse, Tribulle.MARRIAGE_REFUSED).utf(), 'Friend#1234')
+        self.assertIsNone(self.accounts.soulmate('Mouse'))
+
+        await self.send(mouse, Tribulle.PROPOSE_MARRIAGE, 2, 'Friend')
+        self.assertEqual(self.outcome(mouse, Tribulle.PROPOSE_MARRIAGE_RESULT), Tribulle.SUCCESS)
+        await mouse.__aexit__()
+        self.clients.remove(mouse)
+        await friend.settle()
+        self.assertFalse(self.world.proposals)
+        await self.send(friend, Tribulle.ANSWER_MARRIAGE, 2, 'Mouse', b'\x01')
+        self.assertEqual(self.outcome(friend, Tribulle.ANSWER_MARRIAGE_RESULT), Tribulle.NOT_CONNECTED)
+
+    def test_soulmates_come_first_in_player_list(self):
+        class Mouse:
+            def __init__(self, name, soulmate=''):
+                self.name, self.soulmate = name, soulmate
+
+        a, b, c, d = Mouse('A#1'), Mouse('B#1', 'D#1'), Mouse('C#1'), Mouse('D#1', 'B#1')
+        self.assertEqual(soulmates_first([a, b, c, d]), [b, d, a, c])
+        self.assertEqual(soulmates_first([a, b, c]), [a, b, c])
 
 
 if __name__ == '__main__':

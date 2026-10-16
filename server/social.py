@@ -1,4 +1,4 @@
-"""Tribulle 2 (60,3): gender, friends, blacklist, whispers and chat channels."""
+"""Tribulle 2 (60,3): gender, friends, marriage, blacklist, whispers and chat channels."""
 from __future__ import annotations
 
 import logging
@@ -84,7 +84,8 @@ def friend_record(packet: Packet, world: World, owner: str, info: Optional[Conta
     """One TribulleFriend; online state and room are only shown to friends who were added back."""
     if not info:
         return packet.int(0).utf('').byte(0).int(0).byte(0).byte(0).int(OFFLINE).utf('').int(0)
-    mutual = world.accounts.has_contact(FRIENDS, info.name, owner)
+    mutual = (world.accounts.has_contact(FRIENDS, info.name, owner)
+              or name_key(world.accounts.soulmate(owner) or '') == name_key(info.name))
     online = world.find_player(info.name) if mutual else None
     online = online if online and online.tribulle_online else None
     packet.int(info.id).utf(info.name).byte(online.gender if online else info.gender).int(0).byte(mutual)
@@ -101,8 +102,12 @@ def friends_of(player: Player) -> List[ContactInfo]:
         if is_registered(player) else []
 
 
+def soulmate_info(player: Player) -> Optional[ContactInfo]:
+    return player.world.accounts.contact_info(player.soulmate) if player.soulmate else None
+
+
 def friend_list(packet: Packet, player: Player) -> Packet:
-    friend_record(packet, player.world, player.name, None)
+    friend_record(packet, player.world, player.name, soulmate_info(player))
     friends = friends_of(player)
     packet.short(len(friends))
     for info in friends:
@@ -124,7 +129,10 @@ def names(packet: Packet, values: List[str]) -> Packet:
 def mutual_online_friends(player: Player) -> List[Player]:
     world = player.world
     friends = {name_key(name) for name in world.accounts.contacts(FRIENDS, player.name)}
-    online = (world.find_player(name) for name in world.accounts.followers(player.name) if name_key(name) in friends)
+    online = [world.find_player(name) for name in world.accounts.followers(player.name) if name_key(name) in friends]
+    mate = world.find_player(player.soulmate) if player.soulmate else None
+    if mate and mate not in online:
+        online.append(mate)
     return [friend for friend in online if friend]
 
 
@@ -162,6 +170,10 @@ def on_logout(player: Player) -> None:
     if not player.tribulle_online:
         return
     player.tribulle_online = False
+    me = name_key(player.name)
+    proposals = player.world.proposals
+    for proposer in [proposer for proposer, target in proposals.items() if me in (proposer, target)]:
+        del proposals[proposer]
     player.world.accounts.set_last_seen(player.name, int(time.time()))
     tell_friends(player, Tribulle.FRIEND_DISCONNECTED)
 
@@ -219,6 +231,60 @@ def remove_friend(player: Player, sequence: int, name: str) -> None:
     if friend and accounts.has_contact(FRIENDS, info.name, player.name):
         me = accounts.contact_info(player.name)
         friend.send(friend_record(tribulle(Tribulle.FRIEND_UPDATED), player.world, friend.name, me))
+
+
+def propose_marriage(player: Player, sequence: int, name: str) -> None:
+    target = player.world.find_player(name)
+    target = target if target and target.tribulle_online else None
+    outcome = (Tribulle.IMPOSSIBLE if not is_registered(player) or player.soulmate
+               or name_key(name) == name_key(player.name) else
+               Tribulle.NOT_CONNECTED if not target else
+               Tribulle.ALREADY_MARRIED if target.soulmate else
+               Tribulle.PROPOSAL_PENDING if name_key(player.name) in player.world.proposals else
+               Tribulle.SUCCESS)
+    result(player, Tribulle.PROPOSE_MARRIAGE_RESULT, sequence, outcome)
+    if outcome == Tribulle.SUCCESS:
+        player.world.proposals[name_key(player.name)] = name_key(target.name)
+        target.send(tribulle(Tribulle.MARRIAGE_PROPOSED).utf(player.name))
+
+
+def answer_marriage(player: Player, sequence: int, name: str, accepted: int) -> None:
+    proposer = player.world.find_player(name)
+    if not proposer or player.world.proposals.get(name_key(proposer.name)) != name_key(player.name):
+        return result(player, Tribulle.ANSWER_MARRIAGE_RESULT, sequence, Tribulle.NOT_CONNECTED)
+    del player.world.proposals[name_key(proposer.name)]
+    if not accepted:
+        result(player, Tribulle.ANSWER_MARRIAGE_RESULT, sequence)
+        return proposer.send(tribulle(Tribulle.MARRIAGE_REFUSED).utf(player.name))
+    if not player.world.accounts.marry(player.name, proposer.name):
+        return result(player, Tribulle.ANSWER_MARRIAGE_RESULT, sequence, Tribulle.IMPOSSIBLE)
+    result(player, Tribulle.ANSWER_MARRIAGE_RESULT, sequence)
+    player.soulmate, proposer.soulmate = proposer.name, player.name
+    for spouse, partner in ((player, proposer), (proposer, player)):
+        spouse.send(friend_list(tribulle(Tribulle.FRIEND_LIST), spouse))
+        spouse.send(tribulle(Tribulle.MARRIED).utf(partner.name))
+
+
+def divorced(player: Player, partner: str, author: bool) -> None:
+    player.soulmate = ''
+    player.send(tribulle(Tribulle.DIVORCED).utf(partner).byte(author))
+    info = player.world.accounts.contact_info(partner)
+    if not info:
+        return
+    player.send(tribulle(Tribulle.FRIEND_REMOVED).int(info.id))
+    if player.world.accounts.has_contact(FRIENDS, player.name, partner):
+        player.send(friend_record(tribulle(Tribulle.FRIEND_ADDED), player.world, player.name, info))
+
+
+def divorce(player: Player, sequence: int) -> None:
+    partner = player.world.accounts.divorce(player.name) if is_registered(player) else None
+    if not partner:
+        return result(player, Tribulle.DIVORCE_RESULT, sequence, Tribulle.IMPOSSIBLE)
+    result(player, Tribulle.DIVORCE_RESULT, sequence)
+    divorced(player, partner, True)
+    ex = player.world.find_player(partner)
+    if ex:
+        divorced(ex, player.name, False)
 
 
 def add_ignore(player: Player, sequence: int, name: str) -> None:
@@ -325,6 +391,9 @@ REQUESTS = {
     Tribulle.CLOSE_FRIEND_LIST: lambda p, r: result(p, Tribulle.CLOSE_FRIEND_LIST_RESULT, r.int()),
     Tribulle.ADD_FRIEND: lambda p, r: add_friend(p, r.int(), r.utf()),
     Tribulle.REMOVE_FRIEND: lambda p, r: remove_friend(p, r.int(), r.utf()),
+    Tribulle.PROPOSE_MARRIAGE: lambda p, r: propose_marriage(p, r.int(), r.utf()),
+    Tribulle.ANSWER_MARRIAGE: lambda p, r: answer_marriage(p, r.int(), r.utf(), r.byte()),
+    Tribulle.REQUEST_DIVORCE: lambda p, r: divorce(p, r.int()),
     Tribulle.ADD_IGNORE: lambda p, r: add_ignore(p, r.int(), r.utf()),
     Tribulle.REMOVE_IGNORE: lambda p, r: remove_ignore(p, r.int(), r.utf()),
     Tribulle.REQUEST_IGNORE_LIST: lambda p, r: send_ignore_list(p, r.int()),
