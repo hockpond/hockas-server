@@ -74,13 +74,16 @@ class ExtractMapsTest(unittest.TestCase):
         db = os.path.join(self.directory, 'server.db')
         maps = extract_maps.extract(self.capture(pcap(self.frames)))
         self.assertEqual(extract_maps.save(maps, db), [123, 999, 7654321])
+        self.assertEqual(Maps.load(db).get(7654321).author, 'Hockpond#0001')
         with closing(sqlite3.connect(db)) as conn, conn:
-            conn.execute("UPDATE maps SET author = 'Owner#0001'")
+            conn.execute("UPDATE maps SET author = 'Someone#1234'")
         self.assertEqual(extract_maps.save(maps, db), [])
         loaded = Maps.load(db)
         self.assertEqual(sorted(loaded.by_code), [123, 999, 7654321])
         self.assertEqual((loaded.get(7654321).xml, loaded.get(7654321).author, loaded.get(7654321).category),
-                         (XML, 'Owner#0001', 17))
+                         (XML, 'Hockpond#0001', 17))
+        extract_maps.save(maps, db, 'Other#0002')
+        self.assertEqual(Maps.load(db).get(123).author, 'Other#0002')
 
     def test_gap_in_capture(self):
         stream = new_map(1, XML, 'A', 0) + new_map(2, XML, 'B', 0)

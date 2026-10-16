@@ -82,11 +82,11 @@ def connect(db_path: str) -> sqlite3.Connection:
     return conn
 
 
-def save_maps(db_path: str, maps: Iterable[CustomMap]) -> List[int]:
-    # a re-captured map keeps the author already in the table
+def save_maps(db_path: str, maps: Iterable[CustomMap], keep_author: bool = True) -> List[int]:
+    update = 'xml = excluded.xml, category = excluded.category' + ('' if keep_author else ', author = excluded.author')
     with closing(connect(db_path)) as conn, conn:
         known = {code for (code,) in conn.execute('SELECT code FROM maps')}
         conn.executemany('INSERT INTO maps (code, xml, author, category) VALUES (?, ?, ?, ?) ON CONFLICT (code)'
-                         ' DO UPDATE SET xml = excluded.xml, category = excluded.category',
+                         ' DO UPDATE SET ' + update,
                          [(m.code, m.xml, m.author, m.category) for m in maps])
         return sorted({code for (code,) in conn.execute('SELECT code FROM maps')} - known)
