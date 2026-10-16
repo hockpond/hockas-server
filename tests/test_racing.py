@@ -2,18 +2,19 @@ import time
 import unittest
 import zlib
 
+from server.accounts.store import Accounts
+from server.game.maps import CustomMap, Maps, save_maps
+from server.game.room import HURRY_SECONDS, RACING_ROUNDS
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import CustomMap, Maps, save_maps
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from room import HURRY_SECONDS, RACING_ROUNDS
 
 RACING_ROUND_SECONDS = 60
-from server import start
-from world import World
+from server.app import start
+from server.game.world import World
 
 CATALOG = Catalog.load()
 XML = '<C><P /><Z><S><S L="800" H="40" X="400" Y="380" T="0" P="0,0,0.3,0.2,0,0,0,0" /></S><D><T X="700" Y="360" />' \

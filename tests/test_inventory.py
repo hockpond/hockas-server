@@ -1,14 +1,15 @@
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.consumables.items import load_catalog
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from consumables import load_catalog
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from server import start
-from world import World
 
 SHOP_CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'

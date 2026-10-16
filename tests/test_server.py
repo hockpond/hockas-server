@@ -1,15 +1,16 @@
 """End to end over a real socket: registration, login, rewards, profile, shop persistence."""
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.world import World
+from server.net.opcodes import Incoming, LoginResult, Outgoing, Tribulle
+from server.progression.rules import ADMIN_TITLES
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, client_hash, utf
-from catalog import Catalog
-from opcodes import Incoming, LoginResult, Outgoing, Tribulle
-import progress
-from roles import Role
-from server import start
-from accounts import Accounts
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -230,7 +231,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             profile.utf(), profile.take(10), profile.utf(), profile.utf(), profile.take(40)
             self.assertEqual(profile.short(), 440)
             titles = [(profile.short(), profile.byte())[0] for _ in range(profile.short())]
-            self.assertTrue(set(progress.ADMIN_TITLES) <= set(titles))
+            self.assertTrue(set(ADMIN_TITLES) <= set(titles))
         self.assertEqual(self.accounts.get('Admin').title, 440)
         self.accounts.set_roles('Admin', [])
         async with Client(self.port) as client:

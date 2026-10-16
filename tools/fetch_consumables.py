@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the released consumables (wiki pages Inventory and Chest) into server/consumables.json.
+"""Download the released consumables (wiki pages Inventory and Chest) into server/data/consumables.json.
 
 Usage: python tools/fetch_consumables.py
 """
@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'server', 'consumables.json')
+OUT = os.path.join(ROOT, 'server', 'data', 'consumables.json')
 API = 'https://transformice.fandom.com/api.php'
 SECTIONS = {'Coins': ('coin', 10), 'Chests': ('chest', 20), 'Throwables': ('throwable', 30),
             'Fireworks': ('firework', 30), 'Wallpapers': ('wallpaper', 40), 'Paintbrushes': ('paintbrush', 40),

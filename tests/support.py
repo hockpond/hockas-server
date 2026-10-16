@@ -1,23 +1,17 @@
-"""Shared test helpers: import path, a fake client connection and a captcha reader."""
+"""Shared test helpers: a fake client connection and a captcha reader."""
 import asyncio
 import base64
 import hashlib
 import os
 import struct
-import sys
 import tempfile
 import zlib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'server'))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-
-import accounts  # noqa: E402
-import captcha  # noqa: E402
-from protocol import PacketReader, encode_varint  # noqa: E402
+from server.accounts import captcha, store
+from server.net.protocol import PacketReader, encode_varint
 
 TAG = 1234
-accounts.random_tag = lambda: TAG
+store.random_tag = lambda: TAG
 
 CLIENT_SALT = bytes(b & 0xFF for b in [-9, 26, -90, -34, -113, 23, 118, -88, 3, -99, 50, -72, -95, 86, -78, -87, 62,
                                        -35, 67, -99, -59, -35, -50, 86, -45, -73, -92, 5, 74, 13, 8, -80])

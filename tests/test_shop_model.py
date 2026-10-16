@@ -1,9 +1,16 @@
 import json
 import unittest
 
-import support  # noqa: F401
-from catalog import FUR_CATEGORY, LAST_BUILT_IN_FUR, Catalog, CatalogItem, clothing_id, shaman_item_id, split_clothing_id
-from inventory import DEFAULT_FUR, STARTING_CHEESE, STARTING_FRAISE, Inventory
+from server.shop.catalog import (
+    FUR_CATEGORY,
+    LAST_BUILT_IN_FUR,
+    Catalog,
+    CatalogItem,
+    clothing_id,
+    shaman_item_id,
+    split_clothing_id,
+)
+from server.shop.inventory import DEFAULT_FUR, STARTING_CHEESE, STARTING_FRAISE, Inventory
 
 SHAMAN = {
     143: CatalogItem(1, 43, 7, 300, 30),

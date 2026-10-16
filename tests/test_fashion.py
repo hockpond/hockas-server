@@ -1,16 +1,17 @@
 import time
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.fashion.store import LIVE, PAST, SCHEDULED, discounted, show_date
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog, split_clothing_id
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog, split_clothing_id
-from fashion import LIVE, PAST, SCHEDULED, discounted, show_date
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from roles import Role
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -223,7 +224,7 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(player.inventory.strawberries, 10000 - item.fraise_price)
 
     def test_relative_dates(self):
-        from fashion import parse_date
+        from server.fashion.store import parse_date
         self.assertAlmostEqual(parse_date('+0'), time.time(), delta=5)
         self.assertAlmostEqual(parse_date('+1440'), time.time() + DAY, delta=5)
         self.assertIsNone(parse_date('+99999999'))

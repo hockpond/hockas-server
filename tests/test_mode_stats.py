@@ -1,16 +1,17 @@
 import time
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.maps import CustomMap, Maps
+from server.game.room import RACING_ROUNDS
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import CustomMap, Maps
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from room import RACING_ROUNDS
-from server import start
-from world import World
 
 PASSWORD = 'not-a-real-password'
 XML = '<C><P /><Z><S /><D><T X="700" Y="360" /><F X="100" Y="360" /><DS X="400" Y="300" /></D><O /></Z></C>'

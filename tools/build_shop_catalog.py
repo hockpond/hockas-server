@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Build server/shop_catalog.json from the graphics libraries in the tfm-assets checkout (run its tools/mirror.py first).
+"""Build server/data/shop_catalog.json from the graphics libraries in the tfm-assets checkout (run its tools/mirror.py first).
 
 The real server sends the shop catalog itself; we derive it from what the client can actually draw:
 - clothing: every `$Costume_<category>_<index>` symbol in the x_bibliotheques libraries; its colour slot
   count is the number of `Couleur<N>_<hex>` children (the same rule as AnimationLibrary.collectColorClips)
 - furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every fourrures/f<id>.swf
 - shaman object skins: every chamanes/o<base>,<skin>.swf
-Prices come from server/shop_prices.json (tools/fetch_shop_prices.py).
+Prices come from server/data/shop_prices.json (tools/fetch_shop_prices.py).
 """
-import json, lzma, os, re, struct, zlib
+import json
+import lzma
+import os
+import re
+import struct
+import zlib
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.environ.get('TFM_ASSETS', os.path.join(ROOT, '..', 'tfm-assets', 'assets'))
 LIBS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_bibliotheques')
 BANNERS = os.path.join(ASSETS, 'www.transformice.com', 'images', 'x_transformice', 'x_banniere')
-OUT = os.path.join(ROOT, 'server', 'shop_catalog.json')
-PRICES = os.path.join(ROOT, 'server', 'shop_prices.json')
+OUT = os.path.join(ROOT, 'server', 'data', 'shop_catalog.json')
+PRICES = os.path.join(ROOT, 'server', 'data', 'shop_prices.json')
 BUILTIN_FUR_MAX = 217
 
 

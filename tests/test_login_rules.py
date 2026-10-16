@@ -1,11 +1,12 @@
 import unittest
 
+import server.app  # noqa: F401  (registers the packet handlers)
+from server.accounts import captcha
+from server.accounts.login import guest_name, normalize_name, valid_name
+from server.net.dispatch import ROUTES, handles
+from server.net.opcodes import Incoming
+
 import support
-import captcha
-import handlers  # noqa: F401
-from dispatch import ROUTES, handles
-from handlers.login import guest_name, normalize_name, valid_name
-from opcodes import Incoming
 
 
 class NameRulesTest(unittest.TestCase):

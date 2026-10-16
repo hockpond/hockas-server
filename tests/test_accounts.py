@@ -1,10 +1,11 @@
 import sqlite3
-from contextlib import closing
 import unittest
+from contextlib import closing
+
+from server.accounts.store import Accounts, EmailTaken, NameTaken
+from server.shop.inventory import STARTING_CHEESE, STARTING_FRAISE
 
 import support
-from inventory import STARTING_CHEESE, STARTING_FRAISE
-from accounts import Accounts, EmailTaken, NameTaken
 
 
 class AccountsTest(unittest.TestCase):

@@ -1,9 +1,8 @@
 import asyncio
 import unittest
 
-import support  # noqa: F401
-from opcodes import Outgoing
-from protocol import Packet, PacketReader, encode_varint, frame, legacy_packet, read_frame
+from server.net.opcodes import Outgoing
+from server.net.protocol import Packet, PacketReader, encode_varint, frame, legacy_packet, read_frame
 
 
 class VarintTest(unittest.TestCase):

@@ -6,10 +6,9 @@ import unittest
 import zlib
 from contextlib import closing
 
-import support  # noqa: F401
-import extract_maps
-from maps import Maps
-from protocol import Packet, frame
+from server.game.maps import Maps
+from server.net.protocol import Packet, frame
+from tools import extract_maps
 
 SERVER, CLIENT = bytes([1, 2, 3, 4]), bytes([192, 168, 0, 2])
 XML = '<C><P /><Z><S><S L="800" H="40" X="400" Y="380" T="0" P="0,0,0.3,0.2,0,0,0,0" /></S></Z></C>'

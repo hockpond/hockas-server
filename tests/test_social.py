@@ -1,15 +1,17 @@
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.room import soulmates_first
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing, Tribulle
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+from server.social.chat import SILENCE_FRIENDS
+from server.social.friends import FRIENDS, IGNORES
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from opcodes import Incoming, Outgoing, Tribulle
-from protocol import PacketReader
-from room import soulmates_first
-from server import start
-from social import FRIENDS, IGNORES, SILENCE_FRIENDS
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'

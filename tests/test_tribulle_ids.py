@@ -2,8 +2,7 @@ import os
 import re
 import unittest
 
-import support  # noqa: F401  (puts server/ on the path)
-from opcodes import Tribulle
+from server.net.opcodes import Tribulle
 
 CLIENT_SOURCE = os.path.join(os.environ.get('TFM_CLIENT', os.path.join(os.path.dirname(__file__), '..', '..',
                                                                        'tfm-client')), 'game', 'src')

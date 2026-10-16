@@ -1,8 +1,7 @@
 import unittest
 
-import support  # noqa: F401
-import build_shop_catalog as builder
-import fetch_shop_prices
+from tools import build_shop_catalog as builder
+from tools import fetch_shop_prices
 
 
 class SwfParsingTest(unittest.TestCase):

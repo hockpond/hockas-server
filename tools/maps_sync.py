@@ -15,9 +15,9 @@ import sys
 from contextlib import closing
 from typing import List
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server'))
-from accounts import DEFAULT_PATH  # noqa: E402
-from maps import CustomMap, connect, save_maps  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from server.accounts.store import DEFAULT_PATH  # noqa: E402
+from server.game.maps import CustomMap, connect, save_maps  # noqa: E402
 
 FORMAT = 1
 

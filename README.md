@@ -2,13 +2,14 @@
 
 Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 
-- `python3 server/server.py` runs it (`--host`, `--port`, `--db` to override; `--tls-cert`/`--tls-key`, see TLS).
-- `python3 -m unittest discover -s tests` runs the tests.
+- `python3 -m server` (from this folder) runs it (`--host`, `--port`, `--db` to override; `--tls-cert`/`--tls-key`, see
+  TLS).
+- `python3 -m unittest discover -s tests` runs the tests (`-p test_tribes.py` runs one file).
 - Accounts, stats, inventory: `server/accounts.db` (SQLite, created on first use, not committed).
-- `tools/build_shop_catalog.py` rebuilds `server/shop_catalog.json` from the graphics libraries in
-  `../tfm-assets/assets` (override with `TFM_ASSETS`). `server/fur_badges.json`: fur -> badge ids.
+- `tools/build_shop_catalog.py` rebuilds `server/data/shop_catalog.json` from the graphics libraries in
+  `../tfm-assets/assets` (override with `TFM_ASSETS`). `server/data/fur_badges.json`: fur -> badge ids.
 - `tools/fetch_shop_prices.py` downloads the official shop prices from the Transformice wiki into
-  `server/shop_prices.json` (the only tool that goes online); run `build_shop_catalog.py` after it.
+  `server/data/shop_prices.json` (the only tool that goes online); run `build_shop_catalog.py` after it.
 - New accounts start with 0 cheese and 0 fraises; guests get 100 of each for their session.
 - `tools/set_role.py <account> [role ...]` gives staff roles (arbitre, moderator, admin, mapcrew, luateam, funcorp,
   fashion_squad); no roles removes them. The player must log in again. In game, admins can use `/setrole`.
@@ -18,19 +19,26 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 
 ## Layout
 
-| Module | Role |
+`server/` is one package, split by feature. Each feature keeps its packet handlers / chat commands in `handlers.py`
+(or a module named after the commands) next to its rules and storage. `app.py` imports every handler module, which
+registers them with `net/dispatch.py` (`@handles(code)`) or `commands/registry.py` (`@command(name)`).
+
+| Package | Role |
 |---|---|
-| `server.py` | entry point, CLI |
-| `protocol.py`, `opcodes.py` | wire format, packet codes |
-| `dispatch.py` | `@handles(code)` routing table |
-| `handlers/` | packet handlers: `login`, `gameplay`, `shop`, `progression`, `commands`, `moderation`, `funcorp`, `admin`, `fashion`, `tribulle` |
-| `world.py`, `room.py`, `player.py` | server state, round loop, connection |
-| `accounts.py` | SQLite account repository |
-| `social.py` | Tribulle: friends, blacklist, whispers, chat channels |
-| `maps.py` | Extracted maps (`maps` table in the database) loaded at startup; rotations |
-| `fashion.py` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
-| `gift_codes.py` | single-use `/code` gift codes (`gift_codes` table) |
-| `inventory.py`, `catalog.py`, `progress.py`, `captcha.py` | domain logic, no I/O |
+| `app.py`, `__main__.py` | CLI, logging, TCP listener, handler registration |
+| `net/` | wire format (`protocol`), packet codes (`opcodes`), routing (`dispatch`), TLS, abuse limits and audit log (`security`) |
+| `game/` | server state (`world`), connection (`player`), round loop (`room`), maps and rotations, communities, translated messages; in-round packets (`gameplay`), room list (`room_list`) |
+| `accounts/` | SQLite account store (`store`), `Name#0000` tags, staff roles, captcha, login and sign-up (`login`) |
+| `progression/` | experience, levels, skills and titles (`rules`), applying them to a player (`rewards`), profile and skill packets |
+| `shop/` | catalog, wallet and wardrobe (`inventory`), single-use `/code` gift codes, shop packets |
+| `fashion/` | Fashion Squad outfits and sales (shop outfits tab, fraise discounts) |
+| `consumables/` | inventory bag (`items`), trades (`trade`), using items |
+| `social/` | Tribulle (60,3): shared packet helpers (`tribulle`), friends/marriage/blacklist (`friends`), whispers and channels (`chat`), request routing and login/logout notices (`handlers`) |
+| `tribes/` | tribe store, ranks and rights (`store`), membership lookups (`members`), tribe requests (`requests`), tribe house (`house`) |
+| `commands/` | chat command registry, room and player commands, moderation, admin |
+| `funcorp/` | per-room FunCorp effects and their commands |
+| `db.py` | SQLite transaction shared by the stores (all tables live in `accounts.db`) |
+| `data/` | shop catalog and prices, fur badges, consumables, default tribe house map |
 
 ## Security
 
@@ -58,7 +66,7 @@ client (`tfm-client/build.sh`) pins our own root CA: nothing is installed in Win
 ```sh
 python tools/certs.py init                     # once: root CA in ~/.tfm/ca (TFM_CA_DIR); key.pem never leaves this PC
 python tools/certs.py renew --name localhost   # certs/server.pem + server.key, 7 days, reissued when < 2 days are left
-python server/server.py --tls-cert certs/server.pem --tls-key certs/server.key
+python -m server --tls-cert certs/server.pem --tls-key certs/server.key
 ```
 
 - `tfm-client/run.sh` runs `renew` before every start, so local certificates renew by themselves.

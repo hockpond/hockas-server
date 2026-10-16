@@ -2,16 +2,17 @@ import asyncio
 import time
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.translations import translate
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from roles import Role
-from server import start
-from translations import translate
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'

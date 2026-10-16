@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the official shop prices from https://transformice.fandom.com/wiki/Shop into server/shop_prices.json.
+"""Download the official shop prices from https://transformice.fandom.com/wiki/Shop into server/data/shop_prices.json.
 
 Wiki rows: {{SR|<code>|<id>|<name>|<cheese>|<fraises>|...}}; "-" = not sold for that currency; t=c = collector
 (sold); any other t=... = not sold.
@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'server', 'shop_prices.json')
+OUT = os.path.join(ROOT, 'server', 'data', 'shop_prices.json')
 API = 'https://transformice.fandom.com/api.php'
 PAGES = ['Shop/Fur', 'Shop/Head', 'Shop/Ears', 'Shop/Eyes', 'Shop/Mouth', 'Shop/Neck', 'Shop/Tail', 'Shop/Hair style',
          'Shop/Contact lenses', 'Shop/Tattoo', 'Shop/Hands', 'Shop/Shaman']

@@ -7,10 +7,10 @@ import argparse
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from accounts import DEFAULT_PATH, Accounts  # noqa: E402
-from roles import Role, parse_role  # noqa: E402
+from server.accounts.roles import Role, parse_role  # noqa: E402
+from server.accounts.store import DEFAULT_PATH, Accounts  # noqa: E402
 
 
 def main(argv=None):

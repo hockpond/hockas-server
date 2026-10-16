@@ -1,12 +1,13 @@
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from opcodes import Incoming, Outgoing
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 

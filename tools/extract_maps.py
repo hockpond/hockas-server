@@ -17,9 +17,9 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server'))
-from accounts import DEFAULT_PATH  # noqa: E402
-from maps import CustomMap, save_maps  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from server.accounts.store import DEFAULT_PATH  # noqa: E402
+from server.game.maps import CustomMap, save_maps  # noqa: E402
 
 NEW_MAP = b'\x05\x02'
 OWNER = 'Hockpond#0001'

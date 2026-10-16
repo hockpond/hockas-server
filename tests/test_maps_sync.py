@@ -4,9 +4,8 @@ import os
 import tempfile
 import unittest
 
-import support  # noqa: F401
-import maps_sync
-from maps import CustomMap, Maps, save_maps
+from server.game.maps import CustomMap, Maps, save_maps
+from tools import maps_sync
 
 XML = '<C><P /><Z><S /></Z></C>'
 

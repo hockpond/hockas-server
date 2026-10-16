@@ -6,15 +6,16 @@ import logging
 import sqlite3
 import unittest
 
+from server.accounts.store import LEGACY_PBKDF2_ROUNDS, PBKDF2_ROUNDS, Accounts
+from server.app import start
+from server.game.world import World
+from server.net.opcodes import Incoming, LoginResult, Outgoing
+from server.net.protocol import MAX_FRAME, encode_varint
+from server.net.security import Limits, Throttle, is_public
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, client_hash, utf
-from accounts import LEGACY_PBKDF2_ROUNDS, PBKDF2_ROUNDS, Accounts
-from catalog import Catalog
-from opcodes import Incoming, LoginResult, Outgoing
-from protocol import MAX_FRAME, encode_varint
-from security import Limits, Throttle, is_public
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'

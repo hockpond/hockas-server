@@ -9,15 +9,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from server.accounts.store import Accounts
+from server.app import main, start
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.tls import ServerTLS, is_loopback
+from server.shop.catalog import Catalog
+from tools import certs
+
 import support
-import certs
-from accounts import Accounts
-from catalog import Catalog
-from opcodes import Incoming, Outgoing
-from server import main, start
 from test_security import login_body
-from tls import ServerTLS, is_loopback
-from world import World
 
 CATALOG = Catalog.load()
 

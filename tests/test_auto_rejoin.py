@@ -1,8 +1,7 @@
 import unittest
 from unittest import mock
 
-import support  # noqa: F401
-import auto_rejoin
+from tools import auto_rejoin
 
 
 class AutoRejoinTest(unittest.TestCase):

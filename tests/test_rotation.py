@@ -2,16 +2,17 @@ import asyncio
 import time
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.maps import ROTATIONS, VANILLA, CustomMap, Maps, round_seconds, shamans
+from server.game.room import VANILLA_MAPS
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import ROTATIONS, VANILLA, CustomMap, Maps, round_seconds, shamans
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from room import VANILLA_MAPS
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 XML = '<C><P /><Z><S /><D /><O /></Z></C>'
