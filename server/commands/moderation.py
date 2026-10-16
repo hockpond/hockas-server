@@ -1,4 +1,5 @@
 """Staff commands: sanctions, player and room lookups."""
+
 from __future__ import annotations
 
 import re
@@ -132,7 +133,7 @@ def sanction_history(player: Player, argument: str) -> None:
     lines += [sanction_line(sanction) for sanction in history if not is_running(sanction)]
     if not history:
         lines.append('<N>No sanction.</N>')
-    send_info_window(player, 'casier', '<p align=\'left\'>' + '<br>'.join(lines) + '</p>')
+    send_info_window(player, 'casier', "<p align='left'>" + '<br>'.join(lines) + '</p>')
 
 
 def is_running(sanction: Sanction) -> bool:
@@ -149,8 +150,10 @@ def sanction_line(sanction: Sanction) -> str:
     dates = format_time(sanction.created) + ('' if sanction.until is None else f' → {format_time(sanction.until)}')
     if sanction.revoked and sanction.revoked_at:
         dates += f'  |  {format_time(sanction.revoked_at)}'
-    line = (f'- <b><V>{sanction.kind.upper()} {duration}</V></b>{origin} by <N>{sanction.author}</N> : '
-            f'<BL>{sanction.reason}</BL>')
+    line = (
+        f'- <b><V>{sanction.kind.upper()} {duration}</V></b>{origin} by <N>{sanction.author}</N> : '
+        f'<BL>{sanction.reason}</BL>'
+    )
     if sanction.revoked:
         cancelled = f'<br>    Cancelled by {sanction.revoked_by}' if sanction.revoked_by else ''
         return f"<G>{strip_tags(line)}{cancelled}<br>    <font size='10'>{dates}</font></G>"
@@ -202,9 +205,16 @@ def list_role(role: Role) -> Callable[[Player, str], None]:
     def list_online_members(player: Player, argument: str) -> None:
         names = online_names_with_role(player, role)
         send_message(player, f'<BL>{role.name.lower()}</BL> : ' + (', '.join(names) or '-'))
+
     return list_online_members
 
 
-for list_name, listed_role in (('lsmodo', Role.MODERATOR), ('lsarb', Role.ARBITRE), ('lsmc', Role.MAPCREW),
-                               ('lsfc', Role.FUNCORP), ('lslua', Role.LUATEAM), ('lsfs', Role.FASHION_SQUAD)):
+for list_name, listed_role in (
+    ('lsmodo', Role.MODERATOR),
+    ('lsarb', Role.ARBITRE),
+    ('lsmc', Role.MAPCREW),
+    ('lsfc', Role.FUNCORP),
+    ('lslua', Role.LUATEAM),
+    ('lsfs', Role.FASHION_SQUAD),
+):
     command(list_name, roles=MODERATION)(list_role(listed_role))

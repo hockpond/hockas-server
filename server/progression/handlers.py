@@ -1,4 +1,5 @@
 """Experience, level, shaman skills, titles, mode stats and badges, and the profile window."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -34,10 +35,12 @@ def send_skills(player: Player, open_tree: bool) -> None:
 def reward_cheese(player: Player, first: bool) -> None:
     """Account stats, XP and any title the new totals unlock, for a cheese brought to the hole."""
     firsts_gained = int(first)
-    cheese, firsts, player.xp = player.world.accounts.add_stats(player.name, CHEESE_PER_HOLE, firsts_gained,
-                                                             XP_PER_CHEESE)
-    announce_titles(player, unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - firsts_gained),
-                    unlocked_titles(cheese, firsts))
+    cheese, firsts, player.xp = player.world.accounts.add_stats(
+        player.name, CHEESE_PER_HOLE, firsts_gained, XP_PER_CHEESE
+    )
+    announce_titles(
+        player, unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - firsts_gained), unlocked_titles(cheese, firsts)
+    )
     send_level(player, XP_PER_CHEESE)
 
 

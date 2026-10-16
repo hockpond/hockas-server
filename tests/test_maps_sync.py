@@ -36,11 +36,16 @@ class MapsSyncTest(unittest.TestCase):
         save_maps(self.local, [CustomMap(1001, XML, 'A', 1)])
         maps_sync.export_maps(self.local, self.file)
         maps_sync.import_maps(self.cloud, self.file)
-        self.assertEqual(maps_sync.import_maps(self.cloud, self.file), {'in_file': 1, 'new': 0, 'updated': 0, 'total': 1})
+        self.assertEqual(
+            maps_sync.import_maps(self.cloud, self.file), {'in_file': 1, 'new': 0, 'updated': 0, 'total': 1}
+        )
 
     def test_bad_files_are_refused_before_writing(self):
-        for data in ({'maps': []}, {'format': 1, 'maps': [{'code': '1', 'xml': XML, 'author': '', 'category': 0}]},
-                     {'format': 1, 'maps': [{'code': 1, 'xml': '', 'author': '', 'category': 0}]}):
+        for data in (
+            {'maps': []},
+            {'format': 1, 'maps': [{'code': '1', 'xml': XML, 'author': '', 'category': 0}]},
+            {'format': 1, 'maps': [{'code': 1, 'xml': '', 'author': '', 'category': 0}]},
+        ):
             with gzip.open(self.file, 'wt') as f:
                 json.dump(data, f)
             with self.assertRaises(ValueError):

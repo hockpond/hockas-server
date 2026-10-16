@@ -1,4 +1,5 @@
 """Tribes in the accounts database: ranks with their rights, members and the history log."""
+
 from __future__ import annotations
 
 import json
@@ -14,6 +15,7 @@ from server.db import transaction
 
 class Right(IntEnum):
     """Bit index of each rank right; the chief right implies every other one."""
+
     CHIEF = 1
     GREETING = 2
     EDIT_RANKS = 3
@@ -28,6 +30,7 @@ class Right(IntEnum):
 
 class History(IntEnum):
     """Kinds of tribe history entries (client: the history window)."""
+
     CREATED = 1
     JOINED = 2
     KICKED = 3
@@ -54,8 +57,10 @@ DEFAULT_RANKS = (
     ('${trad#TG_4}', rights_mask(Right.INVITE)),  # Recruiter
     ('${trad#TG_5}', rights_mask(Right.INVITE, Right.MUSIC)),  # Hunteress
     ('${trad#TG_6}', rights_mask(Right.INVITE, Right.MUSIC, Right.HOUSE_MAP)),  # Initiated
-    ('${trad#TG_7}',  # Shaman Apprentice
-     rights_mask(Right.GREETING, Right.INVITE, Right.MUSIC, Right.HOUSE_MAP, Right.LOAD_MAP)),
+    (
+        '${trad#TG_7}',  # Shaman Apprentice
+        rights_mask(Right.GREETING, Right.INVITE, Right.MUSIC, Right.HOUSE_MAP, Right.LOAD_MAP),
+    ),
     ('${trad#TG_8}', ALL_RIGHTS & ~rights_mask(Right.CHIEF)),  # Tribe's Shaman
     ('${trad#TG_9}', ALL_RIGHTS),  # Spiritual Chief
 )
@@ -121,22 +126,31 @@ class Tribes:
     def __init__(self, path: str):
         self.path = path
         with transaction(self.path) as conn:
-            conn.execute('CREATE TABLE IF NOT EXISTS tribes (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE,'
-                         " greeting TEXT NOT NULL DEFAULT '', house_map INTEGER NOT NULL DEFAULT 0, created INTEGER)")
-            conn.execute('CREATE TABLE IF NOT EXISTS tribe_ranks (id INTEGER PRIMARY KEY, tribe INTEGER,'
-                         ' position INTEGER, name TEXT, rights INTEGER NOT NULL DEFAULT 0)')
-            conn.execute('CREATE TABLE IF NOT EXISTS tribe_members (name TEXT PRIMARY KEY COLLATE NOCASE,'
-                         ' tribe INTEGER, rank INTEGER, joined INTEGER)')
-            conn.execute('CREATE TABLE IF NOT EXISTS tribe_history (id INTEGER PRIMARY KEY, tribe INTEGER,'
-                         ' time INTEGER, kind INTEGER, payload TEXT)')
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS tribes (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE,'
+                " greeting TEXT NOT NULL DEFAULT '', house_map INTEGER NOT NULL DEFAULT 0, created INTEGER)"
+            )
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS tribe_ranks (id INTEGER PRIMARY KEY, tribe INTEGER,'
+                ' position INTEGER, name TEXT, rights INTEGER NOT NULL DEFAULT 0)'
+            )
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS tribe_members (name TEXT PRIMARY KEY COLLATE NOCASE,'
+                ' tribe INTEGER, rank INTEGER, joined INTEGER)'
+            )
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS tribe_history (id INTEGER PRIMARY KEY, tribe INTEGER,'
+                ' time INTEGER, kind INTEGER, payload TEXT)'
+            )
 
     @staticmethod
     def _load(conn: sqlite3.Connection, tribe_id: int) -> Optional[Tribe]:
         row = conn.execute('SELECT id, name, greeting, house_map FROM tribes WHERE id = ?', (tribe_id,)).fetchone()
         if not row:
             return None
-        ranks = conn.execute('SELECT id, position, name, rights FROM tribe_ranks WHERE tribe = ? ORDER BY position',
-                             (tribe_id,)).fetchall()
+        ranks = conn.execute(
+            'SELECT id, position, name, rights FROM tribe_ranks WHERE tribe = ? ORDER BY position', (tribe_id,)
+        ).fetchall()
         return Tribe(*row, ranks=tuple(Rank(*rank) for rank in ranks))
 
     def get(self, tribe_id: int) -> Optional[Tribe]:
@@ -156,9 +170,12 @@ class Tribes:
 
     def members(self, tribe_id: int) -> List[Member]:
         with transaction(self.path) as conn:
-            rows = conn.execute('SELECT accounts.rowid, accounts.name, roles, tag, gender, last_seen, rank'
-                                ' FROM tribe_members JOIN accounts ON accounts.name = tribe_members.name'
-                                ' WHERE tribe = ? ORDER BY accounts.name', (tribe_id,)).fetchall()
+            rows = conn.execute(
+                'SELECT accounts.rowid, accounts.name, roles, tag, gender, last_seen, rank'
+                ' FROM tribe_members JOIN accounts ON accounts.name = tribe_members.name'
+                ' WHERE tribe = ? ORDER BY accounts.name',
+                (tribe_id,),
+            ).fetchall()
         return [Member(row[0], tagged(row[1], json.loads(row[2]), row[3]), row[4], row[5], row[6]) for row in rows]
 
     def member_count(self, tribe_id: int) -> int:
@@ -172,20 +189,26 @@ class Tribes:
                 tribe_id = conn.execute('INSERT INTO tribes (name, created) VALUES (?, ?)', (name, now)).lastrowid
             except sqlite3.IntegrityError:
                 raise TribeNameTaken(name) from None
-            conn.executemany('INSERT INTO tribe_ranks (tribe, position, name, rights) VALUES (?, ?, ?, ?)',
-                             [(tribe_id, position, rank, rights)
-                              for position, (rank, rights) in enumerate(DEFAULT_RANKS)])
+            conn.executemany(
+                'INSERT INTO tribe_ranks (tribe, position, name, rights) VALUES (?, ?, ?, ?)',
+                [(tribe_id, position, rank, rights) for position, (rank, rights) in enumerate(DEFAULT_RANKS)],
+            )
             top = len(DEFAULT_RANKS) - 1
-            conn.execute('INSERT INTO tribe_members (name, tribe, rank, joined) SELECT ?, ?, id, ? FROM tribe_ranks'
-                         ' WHERE tribe = ? AND position = ?', (base_name(chief), tribe_id, now, tribe_id, top))
+            conn.execute(
+                'INSERT INTO tribe_members (name, tribe, rank, joined) SELECT ?, ?, id, ? FROM tribe_ranks'
+                ' WHERE tribe = ? AND position = ?',
+                (base_name(chief), tribe_id, now, tribe_id, top),
+            )
             tribe = self._load(conn, tribe_id)
         assert tribe
         return tribe
 
     def add_member(self, tribe: Tribe, name: str) -> None:
         with transaction(self.path) as conn:
-            conn.execute('INSERT INTO tribe_members (name, tribe, rank, joined) VALUES (?, ?, ?, ?)',
-                         (base_name(name), tribe.id, tribe.ranks[0].id, int(time.time())))
+            conn.execute(
+                'INSERT INTO tribe_members (name, tribe, rank, joined) VALUES (?, ?, ?, ?)',
+                (base_name(name), tribe.id, tribe.ranks[0].id, int(time.time())),
+            )
 
     def remove_member(self, name: str) -> None:
         with transaction(self.path) as conn:
@@ -206,7 +229,9 @@ class Tribes:
     def add_rank(self, tribe: Tribe, name: str) -> None:
         """New ranks go right above the new members."""
         with transaction(self.path) as conn:
-            conn.execute('UPDATE tribe_ranks SET position = position + 1 WHERE tribe = ? AND position >= 1', (tribe.id,))
+            conn.execute(
+                'UPDATE tribe_ranks SET position = position + 1 WHERE tribe = ? AND position >= 1', (tribe.id,)
+            )
             conn.execute('INSERT INTO tribe_ranks (tribe, position, name) VALUES (?, 1, ?)', (tribe.id, name))
 
     def delete_rank(self, tribe: Tribe, rank: Rank) -> List[str]:
@@ -216,8 +241,10 @@ class Tribes:
             demoted = [row[0] for row in conn.execute('SELECT name FROM tribe_members WHERE rank = ?', (rank.id,))]
             conn.execute('UPDATE tribe_members SET rank = ? WHERE rank = ?', (below.id, rank.id))
             conn.execute('DELETE FROM tribe_ranks WHERE id = ?', (rank.id,))
-            conn.execute('UPDATE tribe_ranks SET position = position - 1 WHERE tribe = ? AND position > ?',
-                         (tribe.id, rank.position))
+            conn.execute(
+                'UPDATE tribe_ranks SET position = position - 1 WHERE tribe = ? AND position > ?',
+                (tribe.id, rank.position),
+            )
         return demoted
 
     def rename_rank(self, rank: Rank, name: str) -> None:
@@ -240,16 +267,21 @@ class Tribes:
             conn.execute('DELETE FROM tribes WHERE id = ?', (tribe.id,))
 
     def log(self, tribe: Tribe, kind: int, **payload: object) -> None:
-        text = json.dumps({key: str(value) for key, value in payload.items()}, separators=(',', ':'),
-                          ensure_ascii=False)
+        text = json.dumps(
+            {key: str(value) for key, value in payload.items()}, separators=(',', ':'), ensure_ascii=False
+        )
         with transaction(self.path) as conn:
-            conn.execute('INSERT INTO tribe_history (tribe, time, kind, payload) VALUES (?, ?, ?, ?)',
-                         (tribe.id, int(time.time()), kind, text))
+            conn.execute(
+                'INSERT INTO tribe_history (tribe, time, kind, payload) VALUES (?, ?, ?, ?)',
+                (tribe.id, int(time.time()), kind, text),
+            )
 
     def history(self, tribe: Tribe, start: int, count: int) -> Tuple[List[HistoryEntry], int]:
         """Newest first."""
         with transaction(self.path) as conn:
             total = conn.execute('SELECT COUNT(*) FROM tribe_history WHERE tribe = ?', (tribe.id,)).fetchone()[0]
-            rows = conn.execute('SELECT time, kind, payload FROM tribe_history WHERE tribe = ? ORDER BY id DESC'
-                                ' LIMIT ? OFFSET ?', (tribe.id, max(0, count), max(0, start))).fetchall()
+            rows = conn.execute(
+                'SELECT time, kind, payload FROM tribe_history WHERE tribe = ? ORDER BY id DESC LIMIT ? OFFSET ?',
+                (tribe.id, max(0, count), max(0, start)),
+            ).fetchall()
         return [HistoryEntry(*row) for row in rows], total

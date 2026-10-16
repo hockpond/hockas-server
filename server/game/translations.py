@@ -1,4 +1,5 @@
 """The game's own texts, from the language files in tfm-assets (the client's $Key translations)."""
+
 from __future__ import annotations
 
 import functools

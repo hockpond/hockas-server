@@ -1,4 +1,5 @@
 """One connected client: connection loop, session state and what the room needs to know about it."""
+
 from __future__ import annotations
 
 import asyncio
@@ -119,8 +120,12 @@ class Player:
 
     def save_inventory(self) -> None:
         if not self.is_guest:
-            self.world.accounts.save_inventory(self.name, self.inventory.cheese, self.inventory.strawberries,
-                                            self.inventory.to_dict(self.world.catalog.fur_badges))
+            self.world.accounts.save_inventory(
+                self.name,
+                self.inventory.cheese,
+                self.inventory.strawberries,
+                self.inventory.to_dict(self.world.catalog.fur_badges),
+            )
 
     def look_string(self) -> str:
         costume = active(self, 'costume')
@@ -132,18 +137,26 @@ class Player:
         effects = self.funcorp_effects()
         fur_color = DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color
         name_color = NO_NAME_COLOR if not effects or effects.name_color is None else effects.name_color
-        return bytes(Packet().utf(self.display_name).int(self.id).bool(self.is_shaman)
-                     .byte(int(not self.is_playing)).short(self.score).byte(int(self.has_cheese))
-                     .short(self.title)
-                     .byte(self.title_stars)
-                     .byte(self.gender)
-                     .utf('')                        # avatar
-                     .utf(self.look_string())
-                     .bool(False)
-                     .int(fur_color)
-                     .int(SHAMAN_COLOR)
-                     .int(0).int(name_color)
-                     .raw(b'\x00'))
+        return bytes(
+            Packet()
+            .utf(self.display_name)
+            .int(self.id)
+            .bool(self.is_shaman)
+            .byte(int(not self.is_playing))
+            .short(self.score)
+            .byte(int(self.has_cheese))
+            .short(self.title)
+            .byte(self.title_stars)
+            .byte(self.gender)
+            .utf('')  # avatar
+            .utf(self.look_string())
+            .bool(False)
+            .int(fur_color)
+            .int(SHAMAN_COLOR)
+            .int(0)
+            .int(name_color)
+            .raw(b'\x00')
+        )
 
     async def run(self) -> None:
         throttle = self.world.throttle
@@ -151,8 +164,9 @@ class Player:
             audit('connection_refused', ip=self.ip)
             self.writer.close()
             return
-        login_deadline = asyncio.get_running_loop().call_later(throttle.limits.login_deadline,
-                                                               self.close_if_not_logged_in)
+        login_deadline = asyncio.get_running_loop().call_later(
+            throttle.limits.login_deadline, self.close_if_not_logged_in
+        )
         try:
             while True:
                 self.handle(await read_frame(self.reader))

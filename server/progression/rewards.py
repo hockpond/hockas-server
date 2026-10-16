@@ -1,4 +1,5 @@
 """Stat-driven rewards: level bar, titles (with stars), mode stats and their badges."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict, Iterable
@@ -53,8 +54,11 @@ def record_stats(player: Player, **deltas: int) -> None:
         if before[stat.column] < stat.goal <= after[stat.column]:
             announce_badge(player, stat.badge)
     if 'bootcamp' in changes:
-        announce_titles(player, unlocked_titles(0, 0, bootcamp=before['bootcamp']),
-                        unlocked_titles(0, 0, bootcamp=after['bootcamp']))
+        announce_titles(
+            player,
+            unlocked_titles(0, 0, bootcamp=before['bootcamp']),
+            unlocked_titles(0, 0, bootcamp=after['bootcamp']),
+        )
 
 
 def account_titles(account: Account, roles: Iterable[int]) -> Dict[int, int]:

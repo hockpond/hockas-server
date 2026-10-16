@@ -24,10 +24,16 @@ def read_inventory(packet: PacketReader) -> dict:
     for _ in range(packet.short()):
         item_id, quantity = packet.short(), packet.short()
         packet.short(), packet.byte()
-        event, usable, equippable, tradable = packet.bool(), packet.bool(), packet.bool(), packet.bool()
-        category, cooldown, when_dead, has_icon = packet.byte(), packet.byte(), packet.bool(), packet.bool()
-        items[item_id] = dict(quantity=quantity, tradable=tradable, usable=usable, category=category,
-                              cooldown=cooldown, slot=packet.byte())
+        _event, usable, _equippable, tradable = packet.bool(), packet.bool(), packet.bool(), packet.bool()
+        category, cooldown, _when_dead, _has_icon = packet.byte(), packet.byte(), packet.bool(), packet.bool()
+        items[item_id] = dict(
+            quantity=quantity,
+            tradable=tradable,
+            usable=usable,
+            category=category,
+            cooldown=cooldown,
+            slot=packet.byte(),
+        )
     return items
 
 
@@ -164,11 +170,14 @@ class InventoryTest(unittest.IsolatedAsyncioTestCase):
         await self.use(mouse, 2252)
         start = self.last(mouse, Outgoing.PAINT)
         self.assertEqual((start.byte(), start.short(), start.int()), (1, 2000, 0x56C93E))
-        await self.send(mouse, Incoming.PAINT, b'\x02' + b''.join(n.to_bytes(4, 'big') for n in (10, 20, 30, 40)),
-                        watcher)
+        await self.send(
+            mouse, Incoming.PAINT, b'\x02' + b''.join(n.to_bytes(4, 'big') for n in (10, 20, 30, 40)), watcher
+        )
         stroke = self.last(watcher, Outgoing.PAINT)
-        self.assertEqual([stroke.byte(), stroke.int(), stroke.int()] + [stroke.int() for _ in range(4)],
-                         [2, player.id, 0x56C93E, 10, 20, 30, 40])
+        self.assertEqual(
+            [stroke.byte(), stroke.int(), stroke.int()] + [stroke.int() for _ in range(4)],
+            [2, player.id, 0x56C93E, 10, 20, 30, 40],
+        )
         await self.use(mouse, 2616)
         self.assertEqual(self.last(mouse, Outgoing.WALLPAPER).utf(), 'elisah')
         self.assertEqual(player.consumables[2616], 1)
@@ -187,8 +196,9 @@ class InventoryTest(unittest.IsolatedAsyncioTestCase):
         for _ in range(5):
             await self.use(mouse, 2490)
         account = self.accounts.get('Mouse')
-        self.assertEqual((sorted(account.rewards['titles']), sorted(account.rewards['badges'])),
-                         ([377, 607], [69, 522]))
+        self.assertEqual(
+            (sorted(account.rewards['titles']), sorted(account.rewards['badges'])), ([377, 607], [69, 522])
+        )
         self.assertIn(30154, player.inventory.clothing)
         player.consumables[2490] = 1
         await self.use(mouse, 2490)
@@ -207,8 +217,10 @@ class InventoryTest(unittest.IsolatedAsyncioTestCase):
         body = utf('Friend#1234') + b'\x01' + gift + b'\x05\x06\x01\x00\x07'
         await self.send(mouse, Incoming.SEND_LETTER, body, friend)
         letter = self.last(friend, Outgoing.LETTER)
-        self.assertEqual((letter.utf(), bool(letter.utf()), letter.byte(), letter.byte(), letter.int(), letter.short()),
-                         ('Mouse#1234', True, 1, 1, 23, 2))
+        self.assertEqual(
+            (letter.utf(), bool(letter.utf()), letter.byte(), letter.byte(), letter.int(), letter.short()),
+            ('Mouse#1234', True, 1, 1, 23, 2),
+        )
         self.assertEqual(letter.rest(), b'\x05\x06\x01\x00\x07')
         self.assertEqual((me.consumables[30], me.consumables[23], other.consumables[23]), (1, 1, 2))
 

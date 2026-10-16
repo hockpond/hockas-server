@@ -1,4 +1,5 @@
 """Admin commands: server shutdown, round time, respawn, roles, currency and consumables."""
+
 from __future__ import annotations
 
 import asyncio
@@ -102,8 +103,9 @@ def respawn(player: Player, argument: str) -> None:
 def set_roles(player: Player, argument: str) -> None:
     words = argument.split()
     if not words:
-        return send_message(player, '<R>/setrole <name> [roles...]  (' +
-                            ', '.join(role.name.lower() for role in Role) + ')')
+        return send_message(
+            player, '<R>/setrole <name> [roles...]  (' + ', '.join(role.name.lower() for role in Role) + ')'
+        )
     account = player.world.accounts.get(words[0])
     if not account:
         return send_message(player, f'<R>No account named {words[0]}.')
@@ -117,8 +119,11 @@ def set_roles(player: Player, argument: str) -> None:
     target = player.world.find_player(account.name)
     if target:
         target.roles = [int(role) for role in roles]
-    send_message(player, f'<V>{account.name}</V> <J>roles: <BL>{", ".join(role_names) or "none"}</BL>.' +
-                 (' They must log in again for the client to show it.' if target else ''))
+    send_message(
+        player,
+        f'<V>{account.name}</V> <J>roles: <BL>{", ".join(role_names) or "none"}</BL>.'
+        + (' They must log in again for the client to show it.' if target else ''),
+    )
 
 
 def give_currency(player: Player, argument: str, currency: str) -> None:

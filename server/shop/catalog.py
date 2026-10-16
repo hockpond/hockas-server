@@ -1,4 +1,5 @@
 """Shop catalog (server/data/shop_catalog.json, built by tools/build_shop_catalog.py) and fur badges."""
+
 from __future__ import annotations
 
 import json
@@ -20,6 +21,7 @@ HIDDEN_UNLESS_OWNED = 10
 @dataclass(frozen=True)
 class CatalogItem:
     """A clothing item (category, index) or a shaman object skin (base object, skin)."""
+
     category: int
     index: int
     color_slots: int
@@ -80,5 +82,8 @@ class Catalog:
 
     def downloadable_furs(self) -> List[int]:
         """Furs past the ones built into the client; each is a separate SWF the client must preload."""
-        return [item.index for item in self.clothing.values()
-                if item.category == FUR_CATEGORY and item.index > LAST_BUILT_IN_FUR]
+        return [
+            item.index
+            for item in self.clothing.values()
+            if item.category == FUR_CATEGORY and item.index > LAST_BUILT_IN_FUR
+        ]

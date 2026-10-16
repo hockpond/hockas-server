@@ -1,4 +1,5 @@
 """Tribulle 2 (60,3) contacts: gender, avatar, friend list, marriage and blacklist."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional
@@ -22,8 +23,9 @@ def friend_record(packet: Packet, world: World, owner: str, info: Optional[Conta
     """One TribulleFriend; online state and room are only shown to friends who were added back."""
     if not info:
         return packet.int(0).utf('').byte(0).int(0).byte(0).byte(0).int(OFFLINE).utf('').int(0)
-    mutual = (world.accounts.has_contact(FRIENDS, info.name, owner)
-              or name_key(world.accounts.soulmate(owner) or '') == name_key(info.name))
+    mutual = world.accounts.has_contact(FRIENDS, info.name, owner) or name_key(
+        world.accounts.soulmate(owner) or ''
+    ) == name_key(info.name)
     friend = world.find_player(info.name) if mutual else None
     online = friend if friend and friend.tribulle_online else None
     packet.int(info.id).utf(info.name).byte(online.gender if online else info.gender).int(0).byte(mutual)

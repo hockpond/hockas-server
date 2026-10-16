@@ -55,8 +55,10 @@ class CertsToolTest(unittest.TestCase):
         self.assertIn('DNS:localhost', text)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             certs.main(['--ca', str(self.ca), 'renew', '--name', 'localhost', '--out', str(self.out), '--days', '8'])
-        expiry = subprocess.run(['openssl', 'x509', '-in', str(self.out / 'server.pem'), '-noout', '-checkend',
-                                 str(7 * 86400 + 60)], capture_output=True)
+        expiry = subprocess.run(
+            ['openssl', 'x509', '-in', str(self.out / 'server.pem'), '-noout', '-checkend', str(7 * 86400 + 60)],
+            capture_output=True,
+        )
         self.assertEqual(expiry.returncode, 1)
 
     def test_issuer_is_name_constrained_and_takes_over(self):
@@ -69,11 +71,26 @@ class CertsToolTest(unittest.TestCase):
         self.assertEqual((self.out / 'server.pem').read_text().count('BEGIN CERTIFICATE'), 2)
         constraints = certs.openssl('x509', '-in', str(issuer / 'cert.pem'), '-noout', '-ext', 'nameConstraints')
         self.assertIn(b'DNS:tfm.test', constraints)
-        run_certs('--ca', str(self.ca), 'renew', '--issuer', str(issuer), '--name', 'evil.test',
-                  '--out', str(self.dir / 'evil'))
+        run_certs(
+            '--ca',
+            str(self.ca),
+            'renew',
+            '--issuer',
+            str(issuer),
+            '--name',
+            'evil.test',
+            '--out',
+            str(self.dir / 'evil'),
+        )
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            certs.openssl('verify', '-CAfile', str(self.ca / 'root.pem'), '-untrusted', str(issuer / 'cert.pem'),
-                          str(self.dir / 'evil' / 'server.pem'))
+            certs.openssl(
+                'verify',
+                '-CAfile',
+                str(self.ca / 'root.pem'),
+                '-untrusted',
+                str(issuer / 'cert.pem'),
+                str(self.dir / 'evil' / 'server.pem'),
+            )
 
     def test_private_keys_are_not_world_readable(self):
         if os.name == 'nt':

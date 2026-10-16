@@ -23,8 +23,13 @@ def legacy_fields(packet: PacketReader):
 
 class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        maps = Maps({1001: CustomMap(1001, XML, 'A', 17), 1801: CustomMap(1801, XML, 'A', 18),
-                     1301: CustomMap(1301, XML, 'A', 3)})
+        maps = Maps(
+            {
+                1001: CustomMap(1001, XML, 'A', 17),
+                1801: CustomMap(1801, XML, 'A', 18),
+                1301: CustomMap(1301, XML, 'A', 3),
+            }
+        )
         self.accounts = Accounts(support.temp_db_path(self))
         self.world = World(self.accounts, Catalog.load(), maps)
         self.server = await start(self.world, port=0)
@@ -73,11 +78,19 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
         round_code = await self.new_round('racing1', 1001)
         await self.finish(clients[0], round_code)
         await self.finish(clients[1], round_code)
-        delta = {name: {k: v - before[name][k] for k, v in self.stats(name).items() if k.startswith('racing')}
-                 for name in before}
-        self.assertEqual(delta['Aa'], {'racing_rounds': 1, 'racing_finished': 1, 'racing_firsts': 1, 'racing_podiums': 1})
-        self.assertEqual(delta['Bb'], {'racing_rounds': 1, 'racing_finished': 1, 'racing_firsts': 0, 'racing_podiums': 1})
-        self.assertEqual(delta['Cc'], {'racing_rounds': 1, 'racing_finished': 0, 'racing_firsts': 0, 'racing_podiums': 0})
+        delta = {
+            name: {k: v - before[name][k] for k, v in self.stats(name).items() if k.startswith('racing')}
+            for name in before
+        }
+        self.assertEqual(
+            delta['Aa'], {'racing_rounds': 1, 'racing_finished': 1, 'racing_firsts': 1, 'racing_podiums': 1}
+        )
+        self.assertEqual(
+            delta['Bb'], {'racing_rounds': 1, 'racing_finished': 1, 'racing_firsts': 0, 'racing_podiums': 1}
+        )
+        self.assertEqual(
+            delta['Cc'], {'racing_rounds': 1, 'racing_finished': 0, 'racing_firsts': 0, 'racing_podiums': 0}
+        )
         self.assertEqual(self.accounts.get('Aa').firsts, 1)
 
     async def test_survivor(self):
@@ -97,7 +110,12 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
 
         def delta(player):
             name = player.name.split('#')[0]
-            return {k: v - before[name][k] for k, v in self.stats(name).items() if k in ('survivor_kills', 'survivor_survived')}
+            return {
+                k: v - before[name][k]
+                for k, v in self.stats(name).items()
+                if k in ('survivor_kills', 'survivor_survived')
+            }
+
         self.assertEqual(delta(shaman), {'survivor_kills': 1, 'survivor_survived': 0})
         self.assertEqual(delta(victim), {'survivor_kills': 0, 'survivor_survived': 0})
         self.assertEqual(delta(survivor), {'survivor_kills': 0, 'survivor_survived': 1})
@@ -119,9 +137,14 @@ class ModeStatsTest(unittest.IsolatedAsyncioTestCase):
         await self.finish(clients[0], round_code)
         self.assertLessEqual(room.round_ends_at - time.monotonic(), 20)
         after = self.stats('Aa')
-        self.assertEqual((after['defilante_rounds'] - before['defilante_rounds'],
-                          after['defilante_finished'] - before['defilante_finished'],
-                          after['defilante_points'] - before['defilante_points']), (1, 1, 5))
+        self.assertEqual(
+            (
+                after['defilante_rounds'] - before['defilante_rounds'],
+                after['defilante_finished'] - before['defilante_finished'],
+                after['defilante_points'] - before['defilante_points'],
+            ),
+            (1, 1, 5),
+        )
         self.assertEqual(self.accounts.get('Aa').firsts, 0)
         room.game_round = RACING_ROUNDS - 1
         room.end_game_round()

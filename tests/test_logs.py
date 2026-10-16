@@ -107,6 +107,7 @@ class PacketLogTest(unittest.IsolatedAsyncioTestCase):
         for _ in range(5):
             self.world.throttle.login_failed('127.0.0.1', 'locked')
         from test_security import login_body
+
         async with Client(self.port) as client:
             for _ in range(10):
                 await client.send(Incoming.LOGIN, login_body('Locked', 'right-password'))

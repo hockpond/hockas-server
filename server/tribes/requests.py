@@ -1,5 +1,6 @@
 """Tribulle 2 (60,3) tribe requests: creation, invitations, members, ranks and rights, greeting, history and
 tribe chat."""
+
 from __future__ import annotations
 
 import re
@@ -300,8 +301,9 @@ def close_window(player: Player, sequence: int) -> None:
 def tell_rank(player: Player, tribe: Tribe, member: Member, rank: Rank) -> None:
     player.world.tribes.set_rank(member.name, rank)
     player.world.tribes.log(tribe, History.RANK_CHANGED, auteur=player.name, cible=member.name, rang=rank.name)
-    broadcast(player.world, tribe, tribulle(Tribulle.TRIBE_RANK_CHANGED).utf(player.name).utf(member.name)
-              .utf(rank.name))
+    broadcast(
+        player.world, tribe, tribulle(Tribulle.TRIBE_RANK_CHANGED).utf(player.name).utf(member.name).utf(rank.name)
+    )
 
 
 def assign_rank(player: Player, sequence: int, name: str, position: int) -> None:
@@ -327,8 +329,9 @@ def assign_rank(player: Player, sequence: int, name: str, position: int) -> None
     result(player, code, sequence)
 
 
-def rank_to_edit(player: Player, sequence: int, code: int, position: int,
-                 fixed_ends: bool = True) -> Optional[Tuple[Tribe, Rank, Rank]]:
+def rank_to_edit(
+    player: Player, sequence: int, code: int, position: int, fixed_ends: bool = True
+) -> Optional[Tuple[Tribe, Rank, Rank]]:
     """The caller's tribe, own rank and the rank at `position`, when they may edit it (else answers `code`).
     The new member rank (0) and the chief rank (top) are fixed unless `fixed_ends` is False."""
     found = membership_with(player, code, sequence, Right.EDIT_RANKS)
@@ -497,8 +500,9 @@ def message(player: Player, sequence: int, text: str) -> None:
 REQUESTS = {
     Tribulle.CREATE_TRIBE: lambda player, packet: create(player, packet.int(), packet.utf()),
     Tribulle.INVITE_TO_TRIBE: lambda player, packet: invite(player, packet.int(), packet.utf()),
-    Tribulle.ANSWER_TRIBE_INVITE:
-        lambda player, packet: answer_invite(player, packet.int(), packet.utf(), packet.byte()),
+    Tribulle.ANSWER_TRIBE_INVITE: lambda player, packet: answer_invite(
+        player, packet.int(), packet.utf(), packet.byte()
+    ),
     Tribulle.LEAVE_TRIBE: lambda player, packet: leave(player, packet.int()),
     Tribulle.KICK_TRIBE_MEMBER: lambda player, packet: kick(player, packet.int(), packet.utf()),
     Tribulle.CHANGE_TRIBE_GREETING: lambda player, packet: change_greeting(player, packet.int(), packet.utf()),
@@ -506,8 +510,9 @@ REQUESTS = {
     Tribulle.OPEN_TRIBE: lambda player, packet: open_window(player, packet.int(), packet.byte()),
     Tribulle.CLOSE_TRIBE: lambda player, packet: close_window(player, packet.int()),
     Tribulle.ASSIGN_TRIBE_RANK: lambda player, packet: assign_rank(player, packet.int(), packet.utf(), packet.byte()),
-    Tribulle.CHANGE_RANK_PERMISSION:
-        lambda player, packet: change_right(player, packet.int(), packet.byte(), packet.int(), packet.byte()),
+    Tribulle.CHANGE_RANK_PERMISSION: lambda player, packet: change_right(
+        player, packet.int(), packet.byte(), packet.int(), packet.byte()
+    ),
     Tribulle.RENAME_TRIBE_RANK: lambda player, packet: rename_rank(player, packet.int(), packet.byte(), packet.utf()),
     Tribulle.ADD_TRIBE_RANK: lambda player, packet: add_rank(player, packet.int(), packet.utf()),
     Tribulle.DELETE_TRIBE_RANK: lambda player, packet: delete_rank(player, packet.int(), packet.byte()),

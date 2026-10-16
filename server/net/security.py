@@ -1,4 +1,5 @@
 """Abuse limits at the network edge (failed logins, sign-ups, connections per IP) and the security audit log."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -29,8 +30,9 @@ class Limits:
 
 
 def audit(event: str, **fields: object) -> None:
-    audit_log.info(json.dumps({'security': event, 'at': int(time.time()), **fields}, ensure_ascii=False,
-                              sort_keys=True))
+    audit_log.info(
+        json.dumps({'security': event, 'at': int(time.time()), **fields}, ensure_ascii=False, sort_keys=True)
+    )
 
 
 def is_public(ip: str) -> bool:
@@ -75,7 +77,7 @@ class Throttle:
         failures.append(now)
         if len(failures) >= limits.account_failures:
             level = self.account_lock_level.get(account, 0)
-            seconds = min(limits.account_lock * 2 ** level, limits.account_lock_max)
+            seconds = min(limits.account_lock * 2**level, limits.account_lock_max)
             self.account_locked_until = {key: until for key, until in self.account_locked_until.items() if until > now}
             self.account_locked_until[account] = now + seconds
             self.account_lock_level[account] = level + 1

@@ -5,6 +5,7 @@ Local Transformice game server (Python 3.9+, stdlib only), 127.0.0.1:11801.
 - `python3 -m server` (from this folder) runs it (`--host`, `--port`, `--db` to override; `--tls-cert`/`--tls-key`, see
   TLS).
 - `python3 -m unittest discover -s tests` runs the tests (`-p test_tribes.py` runs one file).
+- `uvx ruff format && uvx ruff check` formats and lints (settings in `pyproject.toml`).
 - Accounts, stats, inventory: `server/accounts.db` (SQLite, created on first use, not committed).
 - `tools/build_shop_catalog.py` rebuilds `server/data/shop_catalog.json` from the graphics libraries in
   `../tfm-assets/assets` (override with `TFM_ASSETS`). `server/data/fur_badges.json`: fur -> badge ids.

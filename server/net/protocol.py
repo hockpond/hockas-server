@@ -1,4 +1,5 @@
 """Wire format: varints, packet reader/writer, connection framing and the legacy text protocol."""
+
 from __future__ import annotations
 
 import asyncio
@@ -27,12 +28,12 @@ class PacketReader:
         self.data, self.pos = data, 0
 
     def take(self, size: int) -> bytes:
-        chunk = self.data[self.pos:self.pos + size]
+        chunk = self.data[self.pos : self.pos + size]
         self.pos += size
         return chunk
 
     def rest(self) -> bytes:
-        return self.data[self.pos:]
+        return self.data[self.pos :]
 
     def byte(self) -> int:
         return struct.unpack('>b', self.take(1))[0]

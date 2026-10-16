@@ -1,4 +1,5 @@
 """Tribe house: access rules, entering it, house invitations (/inv, /invkick) and /music."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional, Tuple
@@ -29,7 +30,7 @@ def house_name(tribe: Tribe) -> str:
 
 
 def house_tribe(room: Room) -> Optional[Tribe]:
-    return room.world.tribes.find(room.short_name[len(TRIBE_HOUSE_PREFIX):]) if room.is_tribe_house else None
+    return room.world.tribes.find(room.short_name[len(TRIBE_HOUSE_PREFIX) :]) if room.is_tribe_house else None
 
 
 def has_house_right(player: Player, right: int) -> bool:
@@ -45,7 +46,7 @@ def may_enter(player: Player, room_key: str) -> bool:
     found = membership(player)
     if found and house_name(found.tribe).lower() == room_key.lower():
         return True
-    tribe = player.world.tribes.find(room_key[len(TRIBE_HOUSE_PREFIX):])
+    tribe = player.world.tribes.find(room_key[len(TRIBE_HOUSE_PREFIX) :])
     return bool(tribe and tribe.id in player.world.house_invites.get(name_key(player.name), set()))
 
 

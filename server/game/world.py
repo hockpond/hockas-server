@@ -1,4 +1,5 @@
 """Server-wide state: rooms, player ids, the accounts, tribes and the shop catalog."""
+
 from __future__ import annotations
 
 import asyncio
@@ -23,8 +24,9 @@ CONCURRENT_PASSWORD_CHECKS = 2
 
 
 class World:
-    def __init__(self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None,
-                 throttle: Optional[Throttle] = None):
+    def __init__(
+        self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None, throttle: Optional[Throttle] = None
+    ):
         self.accounts, self.catalog = accounts, catalog
         self.throttle = throttle or Throttle()
         self.password_checks = asyncio.Semaphore(CONCURRENT_PASSWORD_CHECKS)

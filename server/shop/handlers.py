@@ -1,4 +1,5 @@
 """Shop packets: catalog and wardrobe sync, buying, equipping, colours, shaman skins, banners."""
+
 from __future__ import annotations
 
 import time
@@ -120,8 +121,15 @@ def discounted_fraise_price(player: Player, clothing: bool, item_id: int, price:
 
 
 def promotion(sale: Sale, active: bool) -> Packet:
-    return (Packet(Outgoing.SHOP_PROMOTION).bool(True).bool(sale.clothing).int(sale.item_id).bool(active)
-            .int(sale.ends).byte(sale.percent))
+    return (
+        Packet(Outgoing.SHOP_PROMOTION)
+        .bool(True)
+        .bool(sale.clothing)
+        .int(sale.item_id)
+        .bool(active)
+        .int(sale.ends)
+        .byte(sale.percent)
+    )
 
 
 def send_promotions(player: Player) -> None:
@@ -233,8 +241,11 @@ def on_set_shaman_item_colors(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.BUY_BANNER, saves_inventory=True)
 def on_buy_banner(player: Player, packet: PacketReader) -> None:
     banner, use_strawberries = packet.varint(), packet.varint() == 1
-    if (banner in player.world.catalog.banners and banner not in player.inventory.banners
-            and pay(player, use_strawberries, *BANNER_PRICE)):
+    if (
+        banner in player.world.catalog.banners
+        and banner not in player.inventory.banners
+        and pay(player, use_strawberries, *BANNER_PRICE)
+    ):
         player.inventory.banners.append(banner)
         send_shop(player)
 

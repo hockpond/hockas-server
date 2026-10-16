@@ -1,4 +1,5 @@
 """Connection setup, login (account or guest), captcha and account creation."""
+
 from __future__ import annotations
 
 import asyncio
@@ -114,8 +115,14 @@ def on_handshake(player: Player, packet: PacketReader) -> None:
 def on_language(player: Player, packet: PacketReader) -> None:
     language = communities.find(packet.utf()) or communities.DEFAULT
     player.language, player.community = language.code, language.community
-    player.send(Packet(Outgoing.LANGUAGE_OK).utf(language.code).utf(language.flag).bool(language.right_to_left)
-                .bool(True).utf(''))
+    player.send(
+        Packet(Outgoing.LANGUAGE_OK)
+        .utf(language.code)
+        .utf(language.flag)
+        .bool(language.right_to_left)
+        .bool(True)
+        .utf('')
+    )
 
 
 @handles(Incoming.LANGUAGE_LIST)
@@ -130,7 +137,7 @@ def on_language_list(player: Player, packet: PacketReader) -> None:
 def on_client_error(player: Player, packet: PacketReader) -> None:
     data = packet.data
     if player.may_log():
-        report = data[data.find(b'__'):][:MAX_CLIENT_ERROR].decode('utf8', 'replace')
+        report = data[data.find(b'__') :][:MAX_CLIENT_ERROR].decode('utf8', 'replace')
         log.warning('   client error after %d,%d from %s: %s', data[0], data[1], player.name, report)
 
 
@@ -148,6 +155,7 @@ def run_password_check(player: Player, check: Awaitable[None]) -> None:
             log.exception('   password check failed')
         finally:
             player.checking_password = False
+
     player.checking_password = True
     player.password_task = asyncio.create_task(run())
 

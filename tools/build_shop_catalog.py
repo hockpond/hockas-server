@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Build server/data/shop_catalog.json from the graphics libraries in the tfm-assets checkout (run its tools/mirror.py first).
+"""Build server/data/shop_catalog.json from the graphics libraries in the tfm-assets checkout
+(run its tools/mirror.py first).
 
 The real server sends the shop catalog itself; we derive it from what the client can actually draw:
 - clothing: every `$Costume_<category>_<index>` symbol in the x_bibliotheques libraries; its colour slot
   count is the number of `Couleur<N>_<hex>` children (the same rule as AnimationLibrary.collectColorClips)
-- furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every fourrures/f<id>.swf
+- furs (category 22): ids drawn by the built-in fur libraries (<= 217, FurLoader.isFurLoaded) plus every
+  fourrures/f<id>.swf
 - shaman object skins: every chamanes/o<base>,<skin>.swf
 Prices come from server/data/shop_prices.json (tools/fetch_shop_prices.py).
 """
+
 from __future__ import annotations
 
 import json
@@ -169,9 +172,11 @@ def symbol_classes(data, pos):
 
 
 def sprite_children(data, pos, length):
-    return [placement(data, child_pos, child_code)
-            for child_code, child_pos, _ in tags(data, pos + 4, pos + length)
-            if child_code in (TAG_PLACE_OBJECT2, TAG_PLACE_OBJECT3)]
+    return [
+        placement(data, child_pos, child_code)
+        for child_code, child_pos, _ in tags(data, pos + 4, pos + length)
+        if child_code in (TAG_PLACE_OBJECT2, TAG_PLACE_OBJECT3)
+    ]
 
 
 def read_swf(path):
@@ -199,7 +204,7 @@ def color_slots(sprites, char, seen=None):
     for child, name in sprites.get(char, []):
         if not name:
             continue
-        if name.startswith(COLOR_CLIP_PREFIX) and name[digit_at:digit_at + 1].isdigit():
+        if name.startswith(COLOR_CLIP_PREFIX) and name[digit_at : digit_at + 1].isdigit():
             count = max(count, int(name[digit_at]) + 1)
         elif name.startswith(SLOT_CLIP_PREFIX) and child is not None:
             count = max(count, color_slots(sprites, child, seen))
@@ -303,7 +308,7 @@ def main():
     catalog, guessed = build()
     with open(OUT, 'w') as file:
         json.dump(catalog, file)
-    print(f"{len(catalog['clothing'])} clothing/fur items, {len(catalog['shaman'])} shaman skins -> {OUT}")
+    print(f'{len(catalog["clothing"])} clothing/fur items, {len(catalog["shaman"])} shaman skins -> {OUT}')
     print(f"{len(guessed)} items without an official price got their category's usual price")
 
 

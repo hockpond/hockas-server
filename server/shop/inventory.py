@@ -1,4 +1,5 @@
 """A player's wallet and wardrobe: currencies, owned items, outfit, shaman object skins, banners."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -76,10 +77,17 @@ class Inventory:
 
     def to_dict(self, fur_badges: Dict[int, int]) -> dict:
         """Saved form; `look` and `badges` are kept too so offline profiles don't need the catalog."""
-        return {'fur': self.fur, 'worn': self.worn, 'look': self.look_string(),
-                'clothing': list(self.clothing.items()), 'shaman': list(self.shaman_items.items()),
-                'equipped_shaman': sorted(self.equipped_shaman_items), 'badges': self.badges(fur_badges),
-                'banners': self.banners, 'banner': self.banner}
+        return {
+            'fur': self.fur,
+            'worn': self.worn,
+            'look': self.look_string(),
+            'clothing': list(self.clothing.items()),
+            'shaman': list(self.shaman_items.items()),
+            'equipped_shaman': sorted(self.equipped_shaman_items),
+            'badges': self.badges(fur_badges),
+            'banners': self.banners,
+            'banner': self.banner,
+        }
 
     @classmethod
     def from_saved(cls, cheese: int, strawberries: int, items: dict) -> Inventory:

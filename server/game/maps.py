@@ -1,4 +1,5 @@
 """Maps with their own XML (extracted from the official game by tools/extract_maps.py), kept in the `maps` table."""
+
 from __future__ import annotations
 
 import functools
@@ -95,8 +96,10 @@ class Maps:
 
 def connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
-    conn.execute("CREATE TABLE IF NOT EXISTS maps (code INTEGER PRIMARY KEY, xml TEXT NOT NULL,"
-                 " author TEXT NOT NULL DEFAULT '', category INTEGER NOT NULL DEFAULT 0)")
+    conn.execute(
+        'CREATE TABLE IF NOT EXISTS maps (code INTEGER PRIMARY KEY, xml TEXT NOT NULL,'
+        " author TEXT NOT NULL DEFAULT '', category INTEGER NOT NULL DEFAULT 0)"
+    )
     return conn
 
 
@@ -106,10 +109,11 @@ def save_maps(db_path: str, maps: Iterable[CustomMap], keep_author: bool = True)
         updated_columns += ', author = excluded.author'
     with closing(connect(db_path)) as conn, conn:
         known_codes = stored_codes(conn)
-        conn.executemany('INSERT INTO maps (code, xml, author, category) VALUES (?, ?, ?, ?) ON CONFLICT (code)'
-                         ' DO UPDATE SET ' + updated_columns,
-                         [(custom_map.code, custom_map.xml, custom_map.author, custom_map.category)
-                          for custom_map in maps])
+        conn.executemany(
+            'INSERT INTO maps (code, xml, author, category) VALUES (?, ?, ?, ?) ON CONFLICT (code)'
+            ' DO UPDATE SET ' + updated_columns,
+            [(custom_map.code, custom_map.xml, custom_map.author, custom_map.category) for custom_map in maps],
+        )
         return sorted(stored_codes(conn) - known_codes)
 
 

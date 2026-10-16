@@ -27,7 +27,7 @@ def ethernet_tcp(sequence: int, payload: bytes, source=SERVER, destination=CLIEN
 
 
 def pcap(frames) -> bytes:
-    out = struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
+    out = struct.pack('<IHHiIII', 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
     for data in frames:
         out += struct.pack('<IIII', 0, 0, len(data), len(data)) + data
     return out
@@ -37,6 +37,7 @@ def pcapng(frames) -> bytes:
     def block(block_type, body):
         body += b'\x00' * (-len(body) % 4)
         return struct.pack('<II', block_type, len(body) + 12) + body + struct.pack('<I', len(body) + 12)
+
     out = block(0x0A0D0D0A, struct.pack('<IHHq', 0x1A2B3C4D, 1, 0, -1))
     out += block(1, struct.pack('<HHI', 1, 0, 65535))
     for data in frames:
@@ -47,10 +48,14 @@ def pcapng(frames) -> bytes:
 class ExtractMapsTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.mkdtemp()
-        stream = (new_map(0, '', '', 0) + frame(Packet((6, 9)).utf('hello'))
-                  + new_map(7654321, XML, 'Hockpond#0000', 17) + new_map(123, XML.replace('800', '1600'), 'Tig', 1))
+        stream = (
+            new_map(0, '', '', 0)
+            + frame(Packet((6, 9)).utf('hello'))
+            + new_map(7654321, XML, 'Hockpond#0000', 17)
+            + new_map(123, XML.replace('800', '1600'), 'Tig', 1)
+        )
         start, size = 1000000, 37
-        pieces = [(start + i, stream[i:i + size]) for i in range(0, len(stream), size)]
+        pieces = [(start + i, stream[i : i + size]) for i in range(0, len(stream), size)]
         pieces = pieces[::-1] + pieces[3:6]
         self.frames = [ethernet_tcp(seq, data) for seq, data in pieces]
         self.frames.append(ethernet_tcp(5, new_map(999, XML, 'Client', 0), CLIENT, SERVER, (50000, 11801)))
@@ -79,15 +84,17 @@ class ExtractMapsTest(unittest.TestCase):
         self.assertEqual(extract_maps.save(maps, db), [])
         loaded = Maps.load(db)
         self.assertEqual(sorted(loaded.by_code), [123, 999, 7654321])
-        self.assertEqual((loaded.get(7654321).xml, loaded.get(7654321).author, loaded.get(7654321).category),
-                         (XML, 'Hockpond#0001', 17))
+        self.assertEqual(
+            (loaded.get(7654321).xml, loaded.get(7654321).author, loaded.get(7654321).category),
+            (XML, 'Hockpond#0001', 17),
+        )
         extract_maps.save(maps, db, 'Other#0002')
         self.assertEqual(Maps.load(db).get(123).author, 'Other#0002')
 
     def test_gap_in_capture(self):
         stream = new_map(1, XML, 'A', 0) + new_map(2, XML, 'B', 0)
         half = len(stream) // 2
-        frames = [ethernet_tcp(10, stream[:half - 30]), ethernet_tcp(10 + half, stream[half:])]
+        frames = [ethernet_tcp(10, stream[: half - 30]), ethernet_tcp(10 + half, stream[half:])]
         self.assertEqual(sorted(extract_maps.extract(self.capture(pcap(frames)))), [2])
 
     def test_sequence_wraparound(self):

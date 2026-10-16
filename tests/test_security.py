@@ -116,7 +116,7 @@ class PasswordHashTest(unittest.TestCase):
         accounts = Accounts(path)
         accounts.create('Mouse', '', client_hash(PASSWORD))
         with contextlib.closing(sqlite3.connect(path)) as conn, conn:
-            salt, = conn.execute('SELECT salt FROM accounts').fetchone()
+            (salt,) = conn.execute('SELECT salt FROM accounts').fetchone()
             legacy = hashlib.pbkdf2_hmac('sha256', client_hash(PASSWORD).encode(), salt, LEGACY_PBKDF2_ROUNDS)
             conn.execute('UPDATE accounts SET password = ?, pbkdf2_rounds = ?', (legacy, LEGACY_PBKDF2_ROUNDS))
         self.assertIsNone(accounts.authenticate('Mouse', client_hash('wrong')))
@@ -161,8 +161,9 @@ class SecurityServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.LOGIN, login_body('Mouse', PASSWORD))
             await client.wait_for(Outgoing.LOGIN_OK)
         events = [entry['security'] for entry in self.audit]
-        self.assertEqual(events, ['login_failed'] * 4 + ['account_locked', 'login_failed', 'login_refused',
-                                                         'login_succeeded'])
+        self.assertEqual(
+            events, ['login_failed'] * 4 + ['account_locked', 'login_failed', 'login_refused', 'login_succeeded']
+        )
         self.assertTrue(all(entry['ip'] == '127.0.0.1' and 'account' in entry for entry in self.audit))
         self.assertNotIn(client_hash(PASSWORD), json.dumps(self.audit))
 

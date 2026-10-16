@@ -1,4 +1,5 @@
 """Chat commands about the current room: map, shaman, sync, snow, password, ban votes, mode shortcuts."""
+
 from __future__ import annotations
 
 import asyncio
@@ -127,14 +128,18 @@ def vote_ban(player: Player, argument: str) -> None:
         send_message(player, f'<J>Vote to ban <V>{target.name}</V>: {len(voters)}/{votes_needed}.')
     else:
         room.ban(target.name)
-        room.broadcast(Packet(Outgoing.MESSAGE).utf(
-            f'<font color="#009D9D">[•]</font> <font color="#6C77C1">{target.name} o/</font>'))
+        room.broadcast(
+            Packet(Outgoing.MESSAGE).utf(
+                f'<font color="#009D9D">[•]</font> <font color="#6C77C1">{target.name} o/</font>'
+            )
+        )
         target.join_room(DEFAULT_ROOM)
 
 
 def go_to_mode(mode: str) -> Callable[[Player, str], None]:
     def go(player: Player, argument: str) -> None:
         player.join_room(f'{mode}1')
+
     go.__name__ = f'go_to_{mode}'
     return go
 

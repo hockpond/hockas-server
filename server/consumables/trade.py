@@ -1,4 +1,5 @@
 """Consumable trades between two players of the same room (31,5-9)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -155,8 +156,11 @@ def set_ready(player: Player, ready: bool) -> None:
 
 
 def offers_valid(transfers: List[Transfer]) -> bool:
-    return all(giver.consumables.get(item_id, 0) >= amount and CATALOG[item_id].tradable
-               for giver, _, offer in transfers for item_id, amount in offer.items())
+    return all(
+        giver.consumables.get(item_id, 0) >= amount and CATALOG[item_id].tradable
+        for giver, _, offer in transfers
+        for item_id, amount in offer.items()
+    )
 
 
 def counts_after(trade: Trade, transfers: List[Transfer]) -> Dict[int, Dict[int, int]]:

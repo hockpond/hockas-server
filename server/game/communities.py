@@ -1,4 +1,5 @@
 """Languages offered on the login screen flag and the community (logical server) each one puts the player in."""
+
 from __future__ import annotations
 
 import re
@@ -46,8 +47,17 @@ LANGUAGES = (
 DEFAULT = LANGUAGES[0]
 BY_CODE: Dict[str, Language] = {language.code: language for language in LANGUAGES}
 BY_COMMUNITY: Dict[str, Language] = {language.community: language for language in reversed(LANGUAGES)}
-ALIASES = {'pt-br': 'br', 'zh-cn': 'cn', 'zh': 'cn', 'jp': 'ja', 'ph': 'tl', 'ee': 'et',
-           'nb': 'no', 'nn': 'no', 'vk': 'no'}
+ALIASES = {
+    'pt-br': 'br',
+    'zh-cn': 'cn',
+    'zh': 'cn',
+    'jp': 'ja',
+    'ph': 'tl',
+    'ee': 'et',
+    'nb': 'no',
+    'nn': 'no',
+    'vk': 'no',
+}
 COMMUNITY_ROOM = re.compile(r'([a-z]{2})-(.+)', re.I)
 
 

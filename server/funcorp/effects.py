@@ -1,4 +1,5 @@
 """Per-room FunCorp effects; they last until changed, /funcorp is turned off or the player leaves."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

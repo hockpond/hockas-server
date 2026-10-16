@@ -1,4 +1,5 @@
 """SQLite access shared by the stores: every store keeps its tables in the accounts database file."""
+
 from __future__ import annotations
 
 import sqlite3

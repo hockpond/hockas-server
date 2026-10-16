@@ -1,4 +1,5 @@
 """Consumables (the inventory bag): the item catalog from the wiki, each player's bag and quick bar."""
+
 from __future__ import annotations
 
 import json
@@ -21,16 +22,43 @@ CHEESE_COIN, FRAISE_COIN = 800, 801
 TOMBSTONE, FISH = 11, 24
 EFFECTS = frozenset({0, 2, 3, 4, 10, 14, 15, 16, 23, 2232, 2346, 2378, 2447})
 # consumable id -> (shaman object type, collidable)
-THROWN_OBJECTS = {1: (65, True), 5: (6, True), 6: (34, True), 8: (89, True), TOMBSTONE: (90, True), 20: (33, True),
-                  FISH: (63, False), 25: (80, False), 26: (95, True), 2250: (97, True), 2578: (7, True),
-                  2579: (2, False)}
+THROWN_OBJECTS = {
+    1: (65, True),
+    5: (6, True),
+    6: (34, True),
+    8: (89, True),
+    TOMBSTONE: (90, True),
+    20: (33, True),
+    FISH: (63, False),
+    25: (80, False),
+    26: (95, True),
+    2250: (97, True),
+    2578: (7, True),
+    2579: (2, False),
+}
 GOLDEN_TICKET, SEASHELL = 2257, 2497
 FORTUNE_COOKIE, CAMPFIRE, HOT_AIR_BALLOON, MICROPHONE, CHEESE_COUNTER, CARNIVAL_DANCE, PLAYTIME_COUNTER, PRESENT = (
-    7, 28, 35, 2234, 2239, 2246, 2259, 2498)
+    7,
+    28,
+    35,
+    2234,
+    2239,
+    2246,
+    2259,
+    2498,
+)
 CAMPFIRE_OBJECT = 86
 EMOTES = {MICROPHONE: 20, CARNIVAL_DANCE: 24}
-MISC = {FORTUNE_COOKIE, CAMPFIRE, HOT_AIR_BALLOON, MICROPHONE, CHEESE_COUNTER, CARNIVAL_DANCE, PLAYTIME_COUNTER,
-        PRESENT}
+MISC = {
+    FORTUNE_COOKIE,
+    CAMPFIRE,
+    HOT_AIR_BALLOON,
+    MICROPHONE,
+    CHEESE_COUNTER,
+    CARNIVAL_DANCE,
+    PLAYTIME_COUNTER,
+    PRESENT,
+}
 USABLE_KINDS = {'costume', 'pet', 'paintbrush', 'wallpaper', 'selfie', 'letter', 'chest'}
 USABLE = EFFECTS | set(THROWN_OBJECTS) | MISC | {CHEESE_COIN, FRAISE_COIN}
 LETTERS = (29, 30, 2241, 2330, 2351, 2522, 2576, 2581, 2585, 2591, 2609, 2612)
@@ -62,10 +90,21 @@ CATALOG = load_catalog()
 
 
 def item_entry(packet: Packet, item: Item, quantity: int, slot: int) -> Packet:
-    return (packet.short(item.id).short(quantity).short(0).byte(0).bool(False).bool(item.usable)
-            .bool(item.usable).bool(item.tradable).byte(item.category)
-            .byte(THROW_COOLDOWN if item.id in THROWN_OBJECTS else 0).bool(item.kind == 'coin')
-            .bool(False).byte(slot))
+    return (
+        packet.short(item.id)
+        .short(quantity)
+        .short(0)
+        .byte(0)
+        .bool(False)
+        .bool(item.usable)
+        .bool(item.usable)
+        .bool(item.tradable)
+        .byte(item.category)
+        .byte(THROW_COOLDOWN if item.id in THROWN_OBJECTS else 0)
+        .bool(item.kind == 'coin')
+        .bool(False)
+        .byte(slot)
+    )
 
 
 def quick_bar_slot(player: Player, item_id: int) -> int:
@@ -73,8 +112,11 @@ def quick_bar_slot(player: Player, item_id: int) -> int:
 
 
 def send_inventory(player: Player) -> None:
-    owned = [(CATALOG[item_id], quantity) for item_id, quantity in sorted(player.consumables.items())
-             if quantity > 0 and item_id in CATALOG]
+    owned = [
+        (CATALOG[item_id], quantity)
+        for item_id, quantity in sorted(player.consumables.items())
+        if quantity > 0 and item_id in CATALOG
+    ]
     packet = Packet(Outgoing.INVENTORY).short(len(owned))
     for item, quantity in owned:
         item_entry(packet, item, quantity, quick_bar_slot(player, item.id))

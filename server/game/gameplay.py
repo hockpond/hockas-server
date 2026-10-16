@@ -1,4 +1,5 @@
 """In-round packets: movement, death, cheese, hole, shaman objects, chat, emotes, room changes."""
+
 from __future__ import annotations
 
 import time
@@ -104,8 +105,14 @@ def on_entered_hole(player: Player, packet: PacketReader) -> None:
         player.round_points += points
     room.record_finish(player, place)
     centiseconds = int((time.monotonic() - room.round_started_at) * 100)
-    room.broadcast(Packet(Outgoing.PLAYER_FINISHED).byte(hole_type).int(player.id).short(player.score).byte(place)
-                   .short(min(centiseconds, MAX_FINISH_CENTISECONDS)))
+    room.broadcast(
+        Packet(Outgoing.PLAYER_FINISHED)
+        .byte(hole_type)
+        .int(player.id)
+        .short(player.score)
+        .byte(place)
+        .short(min(centiseconds, MAX_FINISH_CENTISECONDS))
+    )
     leave_round(player, room)
 
 
@@ -116,9 +123,20 @@ def on_shaman_summon(player: Player, packet: PacketReader) -> None:
         return
     object_id, object_type, x, y = summon.varint(), summon.varint(), summon.varint(), summon.varint()
     angle, speed_x, speed_y, is_ghost = summon.varint(), summon.varint(), summon.varint(), summon.bool()
-    player.room.broadcast(Packet(Outgoing.SHAMAN_SUMMON).int(object_id).varint(object_type).varint(x).varint(y)
-                          .varint(angle * 100).varint(speed_x * 100).varint(speed_y * 100)
-                          .bool(False).byte(int(is_ghost)).byte(0), except_player=player)
+    player.room.broadcast(
+        Packet(Outgoing.SHAMAN_SUMMON)
+        .int(object_id)
+        .varint(object_type)
+        .varint(x)
+        .varint(y)
+        .varint(angle * 100)
+        .varint(speed_x * 100)
+        .varint(speed_y * 100)
+        .bool(False)
+        .byte(int(is_ghost))
+        .byte(0),
+        except_player=player,
+    )
 
 
 @handles(Incoming.CHAT)
@@ -162,5 +180,6 @@ def on_emote(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.CROUCH)
 def on_crouch(player: Player, packet: PacketReader) -> None:
     if player.room:
-        player.room.broadcast(Packet(Outgoing.PLAYER_CROUCH).int(player.id).byte(packet.byte()).byte(0),
-                              except_player=player)
+        player.room.broadcast(
+            Packet(Outgoing.PLAYER_CROUCH).int(player.id).byte(packet.byte()).byte(0), except_player=player
+        )

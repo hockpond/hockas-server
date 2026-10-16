@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Private CA and short-lived TLS certificates for the game server (openssl 3.4+ CLI).
 
-  python tools/certs.py init                                  root CA in ~/.tfm/ca (TFM_CA_DIR); its key stays there
-  python tools/certs.py issuer --name tfm.example.com DIR     name-constrained signing CA for a server host
-  python tools/certs.py renew --name localhost [--out certs] [--issuer DIR]   reissue the server cert when due
+python tools/certs.py init                                  root CA in ~/.tfm/ca (TFM_CA_DIR); its key stays there
+python tools/certs.py issuer --name tfm.example.com DIR     name-constrained signing CA for a server host
+python tools/certs.py renew --name localhost [--out certs] [--issuer DIR]   reissue the server cert when due
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,20 +29,24 @@ PRIVATE_MODE = 0o600
 PUBLIC_MODE = 0o666
 SERIAL_BYTES = 16
 
-ROOT_EXTENSIONS = ('basicConstraints=critical,CA:TRUE\n'
-                   'keyUsage=critical,keyCertSign,cRLSign\n'
-                   'subjectKeyIdentifier=hash\n')
-ISSUER_EXTENSIONS = ('basicConstraints=critical,CA:TRUE,pathlen:0\n'
-                     'keyUsage=critical,keyCertSign,cRLSign\n'
-                     'subjectKeyIdentifier=hash\n'
-                     'authorityKeyIdentifier=keyid\n'
-                     'nameConstraints=critical,{permitted}\n')
-SERVER_EXTENSIONS = ('basicConstraints=critical,CA:FALSE\n'
-                     'keyUsage=critical,digitalSignature\n'
-                     'extendedKeyUsage=serverAuth\n'
-                     'subjectAltName={sans}\n'
-                     'subjectKeyIdentifier=hash\n'
-                     'authorityKeyIdentifier=keyid\n')
+ROOT_EXTENSIONS = (
+    'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n'
+)
+ISSUER_EXTENSIONS = (
+    'basicConstraints=critical,CA:TRUE,pathlen:0\n'
+    'keyUsage=critical,keyCertSign,cRLSign\n'
+    'subjectKeyIdentifier=hash\n'
+    'authorityKeyIdentifier=keyid\n'
+    'nameConstraints=critical,{permitted}\n'
+)
+SERVER_EXTENSIONS = (
+    'basicConstraints=critical,CA:FALSE\n'
+    'keyUsage=critical,digitalSignature\n'
+    'extendedKeyUsage=serverAuth\n'
+    'subjectAltName={sans}\n'
+    'subjectKeyIdentifier=hash\n'
+    'authorityKeyIdentifier=keyid\n'
+)
 
 
 def run_openssl(args: Sequence[str], stdin: Optional[bytes] = None) -> subprocess.CompletedProcess:
@@ -99,8 +104,18 @@ def sign(key: bytes, subject: str, extensions: str, issuer: Optional[Path], days
         key_file.write_bytes(key)
         extensions_file.write_text('[ext]\n' + extensions)
         csr = openssl('req', '-new', '-key', str(key_file), '-subj', subject)
-        args = ['x509', '-req', '-sha256', '-set_serial', '0x' + secrets.token_hex(SERIAL_BYTES), *validity(days),
-                '-extfile', str(extensions_file), '-extensions', 'ext']
+        args = [
+            'x509',
+            '-req',
+            '-sha256',
+            '-set_serial',
+            '0x' + secrets.token_hex(SERIAL_BYTES),
+            *validity(days),
+            '-extfile',
+            str(extensions_file),
+            '-extensions',
+            'ext',
+        ]
         if issuer is None:
             args += ['-key', str(key_file)]
         else:
@@ -149,8 +164,9 @@ def needs_renewal(out: Path, names: Sequence[str], signer: Path) -> Optional[str
         return f'expires within {RENEW_BEFORE_DAYS} days'
     if cert_dns_names(cert) != sorted(f'DNS:{name}' for name in names):
         return 'names changed'
-    if not openssl_succeeds('verify', '-CAfile', str(signer / 'root.pem'), '-untrusted', str(signer / 'cert.pem'),
-                            str(cert)):
+    if not openssl_succeeds(
+        'verify', '-CAfile', str(signer / 'root.pem'), '-untrusted', str(signer / 'cert.pem'), str(cert)
+    ):
         return 'issued by another CA'
     issued_by = cert_field(cert, '-issuer').split(b'=', 1)[1]
     signer_name = cert_field(signer / 'cert.pem', '-subject').split(b'=', 1)[1]

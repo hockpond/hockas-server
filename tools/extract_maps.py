@@ -6,6 +6,7 @@ Capture your own connection while you load maps (see README, "Extracting maps"),
 Every new-map packet (5,2) found in the server -> client traffic is saved in the database's maps table (XML,
 category), owned by Hockpond#0001 (--owner). Works with pcap and pcapng files (Ethernet, Linux cooked or raw IP).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -62,32 +63,32 @@ class Map:
 
 
 def pcap_classic_frames(data: bytes) -> Iterator[Tuple[int, bytes]]:
-    endian = '<' if data[0] in (0xd4, 0x4d) else '>'
+    endian = '<' if data[0] in (0xD4, 0x4D) else '>'
     link_type = struct.unpack(endian + 'I', data[20:24])[0] & 0x0FFFFFFF
     offset = PCAP_HEADER_SIZE
     while offset + PCAP_RECORD_HEADER_SIZE <= len(data):
-        captured = struct.unpack(endian + 'I', data[offset + 8:offset + 12])[0]
+        captured = struct.unpack(endian + 'I', data[offset + 8 : offset + 12])[0]
         frame_start = offset + PCAP_RECORD_HEADER_SIZE
-        yield link_type, data[frame_start:frame_start + captured]
+        yield link_type, data[frame_start : frame_start + captured]
         offset = frame_start + captured
 
 
 def pcapng_frames(data: bytes) -> Iterator[Tuple[int, bytes]]:
     endian, link_types, offset = '<', [], 0
     while offset + PCAPNG_MIN_BLOCK_SIZE <= len(data):
-        if data[offset:offset + 4] == PCAPNG_SECTION_HEADER:
-            endian = '<' if data[offset + 8:offset + 12] == PCAPNG_LITTLE_ENDIAN else '>'
+        if data[offset : offset + 4] == PCAPNG_SECTION_HEADER:
+            endian = '<' if data[offset + 8 : offset + 12] == PCAPNG_LITTLE_ENDIAN else '>'
             link_types = []
-        block_type, length = struct.unpack(endian + 'II', data[offset:offset + 8])
+        block_type, length = struct.unpack(endian + 'II', data[offset : offset + 8])
         if length < PCAPNG_MIN_BLOCK_SIZE:
             break
-        body = data[offset + 8:offset + length - 4]
+        body = data[offset + 8 : offset + length - 4]
         if block_type == BLOCK_INTERFACE:
             link_types.append(struct.unpack(endian + 'H', body[:2])[0])
         elif block_type == BLOCK_ENHANCED_PACKET:
             interface, _, _, captured = struct.unpack(endian + 'IIII', body[:16])
             if interface < len(link_types):
-                yield link_types[interface], body[20:20 + captured]
+                yield link_types[interface], body[20 : 20 + captured]
         elif block_type == BLOCK_SIMPLE_PACKET and link_types:
             yield link_types[0], body[4:]
         offset += length
@@ -106,8 +107,11 @@ def pcap_frames(data: bytes) -> Iterator[Tuple[int, bytes]]:
 def looks_like_ip(frame: bytes) -> bool:
     if len(frame) >= 20 and frame[0] >> 4 == 4:
         return struct.unpack('>H', frame[2:4])[0] == len(frame)
-    return (len(frame) >= IPV6_HEADER_SIZE and frame[0] >> 4 == 6
-            and struct.unpack('>H', frame[4:6])[0] + IPV6_HEADER_SIZE == len(frame))
+    return (
+        len(frame) >= IPV6_HEADER_SIZE
+        and frame[0] >> 4 == 6
+        and struct.unpack('>H', frame[4:6])[0] + IPV6_HEADER_SIZE == len(frame)
+    )
 
 
 def ip_packet(link_type: int, frame: bytes) -> bytes:
@@ -116,7 +120,7 @@ def ip_packet(link_type: int, frame: bytes) -> bytes:
     if link_type == LINK_ETHERNET:
         ether_type, offset = struct.unpack('>H', frame[12:14])[0], ETHERNET_HEADER_SIZE
         while ether_type in ETHERTYPE_VLAN:
-            ether_type, offset = struct.unpack('>H', frame[offset + 2:offset + 4])[0], offset + 4
+            ether_type, offset = struct.unpack('>H', frame[offset + 2 : offset + 4])[0], offset + 4
         return frame[offset:] if ether_type in ETHERTYPE_IP else b''
     if link_type == LINK_LINUX_SLL:
         return frame[16:]
@@ -140,13 +144,13 @@ def tcp_segment(packet: bytes) -> Optional[Tuple[Flow, int, bytes]]:
         source, destination, packet = packet[12:16], packet[16:20], packet[header:total]
     elif version == 6:
         protocol, source, destination = packet[6], packet[8:24], packet[24:40]
-        packet = packet[IPV6_HEADER_SIZE:IPV6_HEADER_SIZE + struct.unpack('>H', packet[4:6])[0]]
+        packet = packet[IPV6_HEADER_SIZE : IPV6_HEADER_SIZE + struct.unpack('>H', packet[4:6])[0]]
     else:
         return None
     if protocol != PROTOCOL_TCP or len(packet) < TCP_MIN_HEADER_SIZE:
         return None
     source_port, destination_port, sequence = struct.unpack('>HHI', packet[:8])
-    payload = packet[(packet[12] >> 4) * 4:]
+    payload = packet[(packet[12] >> 4) * 4 :]
     return (source, source_port, destination, destination_port), sequence, payload
 
 
@@ -165,7 +169,7 @@ def reassemble(by_sequence: Dict[int, bytes]) -> List[bytes]:
             current += payload
             end = offset + len(payload)
         elif offset + len(payload) > end:
-            current += payload[end - offset:]
+            current += payload[end - offset :]
             end = offset + len(payload)
     chunks.append(bytes(current))
     return chunks
@@ -187,15 +191,15 @@ def tcp_streams(path: str) -> Dict[Flow, List[bytes]]:
 
 
 def read_utf(data: bytes, offset: int) -> Tuple[str, int]:
-    length = struct.unpack('>H', data[offset:offset + 2])[0]
-    return data[offset + 2:offset + 2 + length].decode('utf-8', errors='replace'), offset + 2 + length
+    length = struct.unpack('>H', data[offset : offset + 2])[0]
+    return data[offset + 2 : offset + 2 + length].decode('utf-8', errors='replace'), offset + 2 + length
 
 
 def new_map_at(data: bytes, offset: int) -> Optional[Map]:
     """The map in a new-map packet body starting at `offset` (just after 5,2), or None if it isn't one."""
     try:
-        code, = struct.unpack('>i', data[offset:offset + 4])
-        compressed_length, = struct.unpack('>i', data[offset + 7:offset + 11])
+        (code,) = struct.unpack('>i', data[offset : offset + 4])
+        (compressed_length,) = struct.unpack('>i', data[offset + 7 : offset + 11])
         xml_start = offset + 11
         position = xml_start + compressed_length
         if not 0 < compressed_length <= MAX_XML or position > len(data):
@@ -229,14 +233,15 @@ def extract(path: str) -> Dict[int, Map]:
 
 
 def save(maps: Dict[int, Map], db_path: str, owner: str = OWNER) -> List[int]:
-    return save_maps(db_path, (CustomMap(found.code, found.xml, owner, found.category) for found in maps.values()),
-                     keep_author=False)
+    return save_maps(
+        db_path, (CustomMap(found.code, found.xml, owner, found.category) for found in maps.values()), keep_author=False
+    )
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('captures', nargs='+', help='pcap / pcapng files')
-    parser.add_argument('--db', default=DEFAULT_PATH, help='server database (default: the server\'s accounts.db)')
+    parser.add_argument('--db', default=DEFAULT_PATH, help="server database (default: the server's accounts.db)")
     parser.add_argument('--owner', default=OWNER, help=f'author saved for every map (default: {OWNER})')
     args = parser.parse_args(argv)
     maps: Dict[int, Map] = {}

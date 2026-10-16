@@ -1,4 +1,5 @@
 """End to end over a real socket: registration, login, rewards, profile, shop persistence."""
+
 import unittest
 
 from server.accounts.roles import Role
@@ -47,7 +48,9 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def register(self, client: Client, name: str, answer=None) -> None:
         await client.send(Incoming.REQUEST_CAPTCHA)
         text = support.read_captcha(bytes((await client.wait_for(Outgoing.CAPTCHA)).rest()))
-        await client.send(Incoming.CREATE_ACCOUNT, utf(name) + utf(client_hash(PASSWORD)) + utf('') + utf(answer or text))
+        await client.send(
+            Incoming.CREATE_ACCOUNT, utf(name) + utf(client_hash(PASSWORD)) + utf('') + utf(answer or text)
+        )
 
     async def test_guest_gets_prefixed_name_and_no_profile(self):
         async with Client(self.port) as client:
@@ -252,13 +255,18 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.LOGIN, login_body('Modo', PASSWORD))
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('temps'))
-            self.assertTrue((await client.wait_for(Outgoing.MESSAGE)).utf().startswith('<BL>You have played for 1 days, 1 hours, 1 minutes'))
+            self.assertTrue(
+                (await client.wait_for(Outgoing.MESSAGE))
+                .utf()
+                .startswith('<BL>You have played for 1 days, 1 hours, 1 minutes')
+            )
             await client.send(Incoming.COMMAND, utf('mod'))
             self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(), '<BL>Online mods:</BL>')
             self.assertIn('Modo', (await client.wait_for(Outgoing.MESSAGE)).utf())
             await client.send(Incoming.COMMAND, utf('mapcrew'))
-            self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(),
-                             "<BL>There aren't any Map Crew online.</BL>")
+            self.assertEqual(
+                (await client.wait_for(Outgoing.MESSAGE)).utf(), "<BL>There aren't any Map Crew online.</BL>"
+            )
 
 
 if __name__ == '__main__':

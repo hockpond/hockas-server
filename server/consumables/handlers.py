@@ -1,5 +1,6 @@
 """Inventory bag (31,1-4), what each consumable does when used, letters (28,15), paintbrushes (100,40) and trades
 (31,5-9)."""
+
 from __future__ import annotations
 
 import itertools
@@ -106,11 +107,22 @@ def use_effect(player: Player, item_id: int) -> None:
     player.room.broadcast(Packet(Outgoing.CONSUMABLE_USED).int(player.id).short(item_id))
 
 
-def spawn(player: Player, object_type: int, x: int, y: int, speed_x: int = 0, speed_y: int = 0,
-          collidable: bool = True) -> None:
-    player.room.broadcast(Packet(Outgoing.SHAMAN_SUMMON).int(next(_object_ids)).varint(object_type).varint(x)
-                          .varint(y).varint(0).varint(speed_x * 100).varint(speed_y * 100).bool(False)
-                          .byte(int(collidable)).byte(0))
+def spawn(
+    player: Player, object_type: int, x: int, y: int, speed_x: int = 0, speed_y: int = 0, collidable: bool = True
+) -> None:
+    player.room.broadcast(
+        Packet(Outgoing.SHAMAN_SUMMON)
+        .int(next(_object_ids))
+        .varint(object_type)
+        .varint(x)
+        .varint(y)
+        .varint(0)
+        .varint(speed_x * 100)
+        .varint(speed_y * 100)
+        .bool(False)
+        .byte(int(collidable))
+        .byte(0)
+    )
 
 
 def throw(player: Player, item_id: int) -> None:
@@ -210,8 +222,7 @@ def show_badge_balloon(player: Player) -> bool:
 
 def show_playtime(player: Player) -> None:
     hours = (player.playtime + player.session_seconds()) // 3600
-    player.room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_PLAYTIME).int(player.id).short(hours // 24)
-                          .byte(hours % 24))
+    player.room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_PLAYTIME).int(player.id).short(hours // 24).byte(hours % 24))
 
 
 def open_present(player: Player) -> None:
@@ -237,9 +248,19 @@ def use_misc(player: Player, item_id: int) -> bool:
     return True
 
 
-USES = {'coin': use_coin, 'firework': use_effect, 'tag': use_effect, 'throwable': throw, 'costume': use_costume,
-        'pet': use_pet, 'paintbrush': use_paintbrush, 'wallpaper': use_wallpaper, 'selfie': use_selfie,
-        'chest': use_chest, 'misc': use_misc}
+USES = {
+    'coin': use_coin,
+    'firework': use_effect,
+    'tag': use_effect,
+    'throwable': throw,
+    'costume': use_costume,
+    'pet': use_pet,
+    'paintbrush': use_paintbrush,
+    'wallpaper': use_wallpaper,
+    'selfie': use_selfie,
+    'chest': use_chest,
+    'misc': use_misc,
+}
 
 
 @handles(Incoming.PAINT)
@@ -268,8 +289,10 @@ def read_gifts(packet: PacketReader) -> Dict[int, int]:
 def can_send_gifts(player: Player, letter_id: int, gifts: Dict[int, int]) -> bool:
     owned = dict(player.consumables)
     owned[letter_id] -= 1
-    return all(item_id in CATALOG and CATALOG[item_id].tradable and owned.get(item_id, 0) >= amount
-               for item_id, amount in gifts.items())
+    return all(
+        item_id in CATALOG and CATALOG[item_id].tradable and owned.get(item_id, 0) >= amount
+        for item_id, amount in gifts.items()
+    )
 
 
 def owned_letter_id(player: Player, paper: int) -> Optional[int]:

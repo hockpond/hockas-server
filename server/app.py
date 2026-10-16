@@ -1,4 +1,5 @@
 """Local Transformice game server: logging, the TCP listener and the command line (python -m server --help)."""
+
 from __future__ import annotations
 
 import argparse
@@ -24,10 +25,20 @@ HOST, PORT = '127.0.0.1', 11801
 PACKET_LOGGERS = ('server.game.player', 'server.social.handlers')
 # importing these registers their packet handlers and chat commands
 HANDLER_MODULES = (
-    'server.accounts.login', 'server.commands.admin', 'server.commands.moderation', 'server.commands.player',
-    'server.commands.room', 'server.consumables.handlers', 'server.fashion.handlers', 'server.funcorp.handlers',
-    'server.game.gameplay', 'server.game.room_list', 'server.progression.handlers', 'server.shop.handlers',
-    'server.social.handlers', 'server.tribes.house',
+    'server.accounts.login',
+    'server.commands.admin',
+    'server.commands.moderation',
+    'server.commands.player',
+    'server.commands.room',
+    'server.consumables.handlers',
+    'server.fashion.handlers',
+    'server.funcorp.handlers',
+    'server.game.gameplay',
+    'server.game.room_list',
+    'server.progression.handlers',
+    'server.shop.handlers',
+    'server.social.handlers',
+    'server.tribes.house',
 )
 for module in HANDLER_MODULES:
     importlib.import_module(module)
@@ -44,10 +55,16 @@ def setup_logging(debug_packets: bool = False) -> None:
             logging.getLogger(name).setLevel(logging.DEBUG)
 
 
-async def start(world: World, host: str = HOST, port: int = PORT,
-                tls: Optional[ssl.SSLContext] = None) -> asyncio.AbstractServer:
-    server = await asyncio.start_server(lambda reader, writer: Player(world, reader, writer).run(), host, port,
-                                        ssl=tls, ssl_handshake_timeout=HANDSHAKE_TIMEOUT if tls else None)
+async def start(
+    world: World, host: str = HOST, port: int = PORT, tls: Optional[ssl.SSLContext] = None
+) -> asyncio.AbstractServer:
+    server = await asyncio.start_server(
+        lambda reader, writer: Player(world, reader, writer).run(),
+        host,
+        port,
+        ssl=tls,
+        ssl_handshake_timeout=HANDSHAKE_TIMEOUT if tls else None,
+    )
     log.info('listening %s:%d (%s)', host, server.sockets[0].getsockname()[1], 'tls' if tls else 'plaintext')
     return server
 
@@ -77,8 +94,11 @@ def main(argv=None) -> None:
     parser.add_argument('--tls-cert', help='PEM certificate chain (tools/certs.py renew); reloaded when it changes')
     parser.add_argument('--tls-key', help='PEM private key of --tls-cert')
     parser.add_argument('--plaintext', action='store_true', help='allow plaintext on a non-loopback --host')
-    parser.add_argument('--debug-packets', action='store_true',
-                        help='log every packet of logged-in players (includes chat text: local debugging only)')
+    parser.add_argument(
+        '--debug-packets',
+        action='store_true',
+        help='log every packet of logged-in players (includes chat text: local debugging only)',
+    )
     args = parser.parse_args(argv)
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error('--tls-cert and --tls-key go together')

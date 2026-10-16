@@ -1,4 +1,5 @@
 """Fashion Squad menu (outfits, sales) and what they do in the shop: ready-made outfits and fraise discounts."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional, Tuple
@@ -160,7 +161,7 @@ def on_add_fashion_sale(player: Player, packet: PacketReader) -> None:
     if not is_fashion_squad(player):
         return
     shaman = item_text.startswith(SHAMAN_PREFIX)
-    number = item_text[len(SHAMAN_PREFIX):] if shaman else item_text
+    number = item_text[len(SHAMAN_PREFIX) :] if shaman else item_text
     item_id = int(number) if number.isdigit() else -1
     catalog = player.world.catalog
     clothing = not shaman and catalog.sold_clothing(item_id) is not None

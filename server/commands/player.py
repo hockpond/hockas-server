@@ -1,4 +1,5 @@
 """Chat commands about players: profile, title, gift codes, ping, play time, online staff."""
+
 from __future__ import annotations
 
 import asyncio

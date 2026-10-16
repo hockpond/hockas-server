@@ -57,7 +57,7 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(inventory.look_string(), '1;0,0,0,0,0,0,0,0,0,0,0,0')
 
     def test_look_string_with_colours(self):
-        inventory = Inventory(fur=7, clothing={clothing_id(0, 5): [0xff0000, 0x00ff00]})
+        inventory = Inventory(fur=7, clothing={clothing_id(0, 5): [0xFF0000, 0x00FF00]})
         inventory.worn[0] = 5
         self.assertEqual(inventory.look_string(), '7;5_ff0000+ff00,0,0,0,0,0,0,0,0,0,0,0')
 
@@ -107,8 +107,16 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(inventory.badges({27: 2}), [2])
 
     def test_saved_form_round_trips_through_json(self):
-        inventory = Inventory(cheese=12, strawberries=3, fur=40, clothing={clothing_id(0, 5): [1, 2], 101: None},
-                              shaman_items={143: [5]}, equipped_shaman_items={143}, banners=[1, 2], banner=2)
+        inventory = Inventory(
+            cheese=12,
+            strawberries=3,
+            fur=40,
+            clothing={clothing_id(0, 5): [1, 2], 101: None},
+            shaman_items={143: [5]},
+            equipped_shaman_items={143},
+            banners=[1, 2],
+            banner=2,
+        )
         inventory.worn[0] = 5
         saved = json.loads(json.dumps(inventory.to_dict({})))
         self.assertEqual(Inventory.from_saved(12, 3, saved), inventory)

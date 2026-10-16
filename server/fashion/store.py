@@ -1,4 +1,5 @@
 """Fashion Squad data: the shop's ready-made outfits and fraise sales, kept in the accounts database."""
+
 from __future__ import annotations
 
 import time
@@ -13,7 +14,7 @@ DATE_FORMATS = ('%d/%m/%Y %H:%M', '%d/%m/%Y', '%Y-%m-%d %H:%M', '%Y-%m-%d')
 SHOWN_FORMAT = '%d/%m/%Y %H:%M'
 MAX_SHOP_OUTFITS = 255
 SHAMAN_PREFIX = 's'
-LAST_TIMESTAMP = 2 ** 31 - 1  # the client reads times as 32-bit seconds
+LAST_TIMESTAMP = 2**31 - 1  # the client reads times as 32-bit seconds
 
 
 def parse_timestamp(text: str) -> Optional[int]:
@@ -85,15 +86,20 @@ class Fashion:
     def __init__(self, path: str):
         self.path = path
         with transaction(self.path) as conn:
-            conn.execute('CREATE TABLE IF NOT EXISTS fashion_outfits (id INTEGER PRIMARY KEY, name TEXT,'
-                         ' background INTEGER, starts INTEGER, look TEXT)')
-            conn.execute('CREATE TABLE IF NOT EXISTS fashion_sales (id INTEGER PRIMARY KEY, clothing INTEGER,'
-                         ' item_id INTEGER, starts INTEGER, ends INTEGER, percent INTEGER)')
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS fashion_outfits (id INTEGER PRIMARY KEY, name TEXT,'
+                ' background INTEGER, starts INTEGER, look TEXT)'
+            )
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS fashion_sales (id INTEGER PRIMARY KEY, clothing INTEGER,'
+                ' item_id INTEGER, starts INTEGER, ends INTEGER, percent INTEGER)'
+            )
 
     def outfits(self) -> List[Outfit]:
         with transaction(self.path) as conn:
-            rows = conn.execute('SELECT id, name, background, starts, look FROM fashion_outfits'
-                                ' ORDER BY starts DESC, id DESC').fetchall()
+            rows = conn.execute(
+                'SELECT id, name, background, starts, look FROM fashion_outfits ORDER BY starts DESC, id DESC'
+            ).fetchall()
         return [Outfit(*row) for row in rows]
 
     def shop_outfits(self) -> List[Outfit]:
@@ -104,8 +110,10 @@ class Fashion:
 
     def add_outfit(self, name: str, background: int, starts: int, look: str) -> None:
         with transaction(self.path) as conn:
-            conn.execute('INSERT INTO fashion_outfits (name, background, starts, look) VALUES (?, ?, ?, ?)',
-                         (name, background, starts, look))
+            conn.execute(
+                'INSERT INTO fashion_outfits (name, background, starts, look) VALUES (?, ?, ?, ?)',
+                (name, background, starts, look),
+            )
 
     def remove_outfit(self, outfit_id: int) -> bool:
         with transaction(self.path) as conn:
@@ -113,8 +121,9 @@ class Fashion:
 
     def sales(self) -> List[Sale]:
         with transaction(self.path) as conn:
-            rows = conn.execute('SELECT id, clothing, item_id, starts, ends, percent FROM fashion_sales'
-                                ' ORDER BY starts DESC, id DESC').fetchall()
+            rows = conn.execute(
+                'SELECT id, clothing, item_id, starts, ends, percent FROM fashion_sales ORDER BY starts DESC, id DESC'
+            ).fetchall()
         return [Sale(sale_id, bool(clothing), *rest) for sale_id, clothing, *rest in rows]
 
     def active_sales(self) -> List[Sale]:
@@ -125,8 +134,10 @@ class Fashion:
 
     def add_sale(self, clothing: bool, item_id: int, starts: int, ends: int, percent: int) -> Sale:
         with transaction(self.path) as conn:
-            sale_id = conn.execute('INSERT INTO fashion_sales (clothing, item_id, starts, ends, percent)'
-                                   ' VALUES (?, ?, ?, ?, ?)', (clothing, item_id, starts, ends, percent)).lastrowid
+            sale_id = conn.execute(
+                'INSERT INTO fashion_sales (clothing, item_id, starts, ends, percent) VALUES (?, ?, ?, ?, ?)',
+                (clothing, item_id, starts, ends, percent),
+            ).lastrowid
         return Sale(sale_id, clothing, item_id, starts, ends, percent)
 
     def remove_sale(self, sale_id: int) -> Optional[Sale]:
@@ -137,8 +148,10 @@ class Fashion:
         return sale
 
     def discount(self, clothing: bool, item_id: int) -> int:
-        return max((sale.percent for sale in self.active_sales()
-                    if sale.clothing == clothing and sale.item_id == item_id), default=0)
+        return max(
+            (sale.percent for sale in self.active_sales() if sale.clothing == clothing and sale.item_id == item_id),
+            default=0,
+        )
 
 
 def discounted(price: int, percent: int) -> int:

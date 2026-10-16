@@ -1,4 +1,5 @@
 """Chat commands (/name argument): registration, permissions, completion and dispatch."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,9 +23,32 @@ class Command:
 
 
 COMMANDS: Dict[str, Command] = {}
-CLIENT_COMMANDS = ('help', 'code', 'room', 'salonauto', 'roominfo', 'version', 'clavier', 'fullscreen', 'menu', 'music',
-                   'nosouris', 'w', 'c', 't', 'tc', 'silence', 'silence*', 'clear', 'ignore', 'chat', 'friend', 'who',
-                   'font', 'fontsize')
+CLIENT_COMMANDS = (
+    'help',
+    'code',
+    'room',
+    'salonauto',
+    'roominfo',
+    'version',
+    'clavier',
+    'fullscreen',
+    'menu',
+    'music',
+    'nosouris',
+    'w',
+    'c',
+    't',
+    'tc',
+    'silence',
+    'silence*',
+    'clear',
+    'ignore',
+    'chat',
+    'friend',
+    'who',
+    'font',
+    'fontsize',
+)
 MAX_LISTED_COMPLETIONS = 40
 STAFF = (Role.MAPCREW, Role.MODERATOR)
 MODERATORS = (Role.MODERATOR,)
@@ -37,6 +61,7 @@ def command(*names: str, roles: Tuple[Role, ...] = (), allowed: Optional[Callabl
                 raise ValueError(f'/{name} is already registered')
             COMMANDS[name] = Command(action, roles, allowed)
         return action
+
     return register
 
 

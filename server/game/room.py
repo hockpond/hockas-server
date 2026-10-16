@@ -1,4 +1,5 @@
 """A room and its round loop: map rotation, player list, shaman pick, countdown, round end."""
+
 from __future__ import annotations
 
 import asyncio
@@ -93,7 +94,7 @@ class Room:
         return self.short_name.startswith(TRIBE_HOUSE_PREFIX)
 
     def house_map(self) -> int:
-        tribe = self.world.tribes.find(self.short_name[len(TRIBE_HOUSE_PREFIX):])
+        tribe = self.world.tribes.find(self.short_name[len(TRIBE_HOUSE_PREFIX) :])
         return tribe.house_map if tribe else maps.DEFAULT_TRIBE_HOUSE_MAP
 
     @property
@@ -363,13 +364,27 @@ class Room:
 
     def send_round_state(self, player: Player, countdown: bool = False) -> None:
         player.send(self.new_map_packet())
-        player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
-                    .raw(b''.join(other.player_info() for other in soulmates_first(self.players))))
+        player.send(
+            Packet(Outgoing.PLAYER_LIST)
+            .short(len(self.players))
+            .raw(b''.join(other.player_info() for other in soulmates_first(self.players)))
+        )
         for pet in filter(None, map(pet_packet, self.players)):
             player.send(pet)
         shaman_ids = [shaman.id for shaman in self.shamans()] + [0, 0]
-        player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
-                    .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
+        player.send(
+            Packet(Outgoing.SHAMAN_INFO)
+            .int(shaman_ids[0])
+            .int(shaman_ids[1])
+            .byte(0)
+            .byte(0)
+            .short(0)
+            .short(0)
+            .short(0)
+            .short(0)
+            .bool(False)
+            .bool(False)
+        )
         if self.is_points_game:
             leader = self.points_leader()
             player.send(Packet(Outgoing.ROUND_COUNTER).byte(self.game_round).int(leader.id if leader else 0))

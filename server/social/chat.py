@@ -1,4 +1,5 @@
 """Tribulle 2 (60,3) private chat: whispers, silence mode and chat channels."""
+
 from __future__ import annotations
 
 import re
@@ -116,7 +117,8 @@ REQUESTS = {
     Tribulle.SET_SILENCE: lambda player, packet: set_silence(player, packet.int(), packet.byte(), packet.utf()),
     Tribulle.JOIN_CHANNEL: lambda player, packet: join_channel(player, packet.int(), packet.utf(), packet.byte()),
     Tribulle.LEAVE_CHANNEL: lambda player, packet: leave_channel(player, packet.int(), packet.utf()),
-    Tribulle.SEND_CHANNEL_MESSAGE:
-        lambda player, packet: channel_message(player, packet.int(), packet.utf(), packet.utf()),
+    Tribulle.SEND_CHANNEL_MESSAGE: lambda player, packet: channel_message(
+        player, packet.int(), packet.utf(), packet.utf()
+    ),
     Tribulle.CHANNEL_MEMBERS: lambda player, packet: channel_members(player, packet.int(), packet.utf()),
 }

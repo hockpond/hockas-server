@@ -63,7 +63,6 @@ class AccountsTest(unittest.TestCase):
         account = self.accounts.get('Mouse')
         self.assertEqual((account.roles, account.playtime), ([5, 11], 42))
 
-
     def test_marriage(self):
         self.accounts.create('Other', '', 'x')
         self.accounts.create('Third', '', 'x')
@@ -83,8 +82,10 @@ class MigrationTest(unittest.TestCase):
     def test_first_schema_gets_upgraded(self):
         path = support.temp_db_path(self)
         with closing(sqlite3.connect(path)) as conn, conn:
-            conn.execute('CREATE TABLE accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
-                         ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB)')
+            conn.execute(
+                'CREATE TABLE accounts (name TEXT PRIMARY KEY COLLATE NOCASE,'
+                ' email TEXT UNIQUE COLLATE NOCASE, salt BLOB, password BLOB)'
+            )
             conn.execute("INSERT INTO accounts VALUES ('Old', NULL, x'00', x'00')")
         account = Accounts(path).get('Old')
         self.assertGreater(account.created, 1_700_000_000)

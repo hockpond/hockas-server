@@ -1,4 +1,5 @@
 """Single-use gift codes typed in /code, each worth one reward pack (catalog.CODE_REWARDS)."""
+
 from __future__ import annotations
 
 import secrets
@@ -20,7 +21,7 @@ def normalize(text: str) -> str:
 
 
 def show(code: str) -> str:
-    return '-'.join(code[start:start + GROUP_LENGTH] for start in range(0, len(code), GROUP_LENGTH))
+    return '-'.join(code[start : start + GROUP_LENGTH] for start in range(0, len(code), GROUP_LENGTH))
 
 
 def new_code() -> str:
@@ -41,8 +42,10 @@ class GiftCodes:
     def __init__(self, path: str):
         self.path = path
         with transaction(self.path) as conn:
-            conn.execute('CREATE TABLE IF NOT EXISTS gift_codes (code TEXT PRIMARY KEY, reward TEXT, created INTEGER,'
-                         ' author TEXT, redeemed_by TEXT, redeemed_at INTEGER)')
+            conn.execute(
+                'CREATE TABLE IF NOT EXISTS gift_codes (code TEXT PRIMARY KEY, reward TEXT, created INTEGER,'
+                ' author TEXT, redeemed_by TEXT, redeemed_at INTEGER)'
+            )
 
     def generate(self, reward: str, count: int, author: str) -> List[str]:
         if reward not in CODE_REWARDS:
@@ -53,8 +56,10 @@ class GiftCodes:
         with transaction(self.path) as conn:
             while len(codes) < count:
                 code = new_code()
-                inserted = conn.execute('INSERT OR IGNORE INTO gift_codes (code, reward, created, author)'
-                                        ' VALUES (?, ?, ?, ?)', (code, reward, int(time.time()), author)).rowcount
+                inserted = conn.execute(
+                    'INSERT OR IGNORE INTO gift_codes (code, reward, created, author) VALUES (?, ?, ?, ?)',
+                    (code, reward, int(time.time()), author),
+                ).rowcount
                 if inserted:
                     codes.append(code)
         return codes
@@ -66,12 +71,18 @@ class GiftCodes:
 
     def redeem(self, code: str, name: str) -> bool:
         with transaction(self.path) as conn:
-            return conn.execute('UPDATE gift_codes SET redeemed_by = ?, redeemed_at = ?'
-                                ' WHERE code = ? AND redeemed_by IS NULL',
-                                (name, int(time.time()), normalize(code))).rowcount == 1
+            return (
+                conn.execute(
+                    'UPDATE gift_codes SET redeemed_by = ?, redeemed_at = ? WHERE code = ? AND redeemed_by IS NULL',
+                    (name, int(time.time()), normalize(code)),
+                ).rowcount
+                == 1
+            )
 
     def unused(self, reward: Optional[str] = None) -> List[GiftCode]:
         with transaction(self.path) as conn:
-            rows = conn.execute(SELECT_CODES + ' WHERE redeemed_by IS NULL AND (? IS NULL OR reward = ?)'
-                                ' ORDER BY created, code', (reward, reward)).fetchall()
+            rows = conn.execute(
+                SELECT_CODES + ' WHERE redeemed_by IS NULL AND (? IS NULL OR reward = ?) ORDER BY created, code',
+                (reward, reward),
+            ).fetchall()
         return [GiftCode(*row) for row in rows]

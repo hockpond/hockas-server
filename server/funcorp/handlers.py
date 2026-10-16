@@ -1,4 +1,5 @@
 """FunCorp commands and the meep / transformation packets they unlock."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional
@@ -19,9 +20,11 @@ if TYPE_CHECKING:
 FUNCORP = (Role.FUNCORP,)
 MIN_SIZE, MAX_SIZE = 0.1, 5.0
 MEEP_POWER, SHAMAN_MEEP_POWER = 5, 10
-HELP = ('<J>FunCorp commands:</J> <BL>/funcorp</BL>, /changesize <names|*> <size|off>, '
-        '/colormouse <names|*> <hex|off>, /colornick <names|*> <hex|off>, /changenick <name> <nick|off>, '
-        '/linkmice <name> <name>|off, /meep <names|*> [off], /transformation <names|*> [off]')
+HELP = (
+    '<J>FunCorp commands:</J> <BL>/funcorp</BL>, /changesize <names|*> <size|off>, '
+    '/colormouse <names|*> <hex|off>, /colornick <names|*> <hex|off>, /changenick <name> <nick|off>, '
+    '/linkmice <name> <name>|off, /meep <names|*> [off], /transformation <names|*> [off]'
+)
 
 
 def targets(player: Player, names: List[str]) -> List[Player]:
@@ -226,8 +229,14 @@ def meep(player: Player, argument: str) -> None:
 
 @command('transformation', roles=FUNCORP)
 def transformation(player: Player, argument: str) -> None:
-    toggle_power(player, argument, '/transformation <names|*> [off]', 'transformation', Outgoing.TRANSFORMATIONS,
-                 'Transformations')
+    toggle_power(
+        player,
+        argument,
+        '/transformation <names|*> [off]',
+        'transformation',
+        Outgoing.TRANSFORMATIONS,
+        'Transformations',
+    )
 
 
 @handles(Incoming.MEEP)

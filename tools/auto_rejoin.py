@@ -7,6 +7,7 @@ Every few seconds it presses Enter, Up, Up, Enter in the Transformice window (op
 command, sends it), so you land in a new room with a new map. It only types while the game window is in front:
 switch to another window to pause, press Esc to stop. Windows only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -86,8 +87,15 @@ def send_sequence(send: Callable[[int], None], stop: Callable[[], bool]) -> bool
     return True
 
 
-def run(every: float, minutes: float, game: int, is_front: Callable[[], bool], send: Callable[[int], None],
-        stop: Callable[[], bool], log=print) -> int:
+def run(
+    every: float,
+    minutes: float,
+    game: int,
+    is_front: Callable[[], bool],
+    send: Callable[[int], None],
+    stop: Callable[[], bool],
+    log=print,
+) -> int:
     """Sends the rejoin keys every `every` seconds while the game is in front; returns how many times it did."""
     deadline = time.monotonic() + minutes * 60
     next_hop = time.monotonic()
@@ -130,8 +138,9 @@ def main(argv=None) -> None:
         return
     user32.SetForegroundWindow(game)
     time.sleep(FOCUS_DELAY)
-    hops = run(max(args.every, MIN_EVERY), args.minutes, game, lambda: user32.GetForegroundWindow() == game, press,
-               esc_pressed)
+    hops = run(
+        max(args.every, MIN_EVERY), args.minutes, game, lambda: user32.GetForegroundWindow() == game, press, esc_pressed
+    )
     print(f'done: {hops} room changes')
 
 

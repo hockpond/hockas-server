@@ -1,4 +1,5 @@
 """Tribulle 2 (60,3): routes every request to friends, chat or tribes, and tells them about login, room and logout."""
+
 from __future__ import annotations
 
 import logging

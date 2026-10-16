@@ -1,4 +1,5 @@
 """Room list window (chat bar button): game mode tabs and the rooms open in each mode."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict
@@ -23,19 +24,36 @@ def first_room(mode: str) -> str:
 
 
 def listed(room: Room, mode: str, community: str) -> bool:
-    return bool(room.mode == mode and room.players and not room.password and room.owner_name() is None
-                and room.community == community)
+    return bool(
+        room.mode == mode
+        and room.players
+        and not room.password
+        and room.owner_name() is None
+        and room.community == community
+    )
 
 
 def room_entry(community: str, name: str, players: int, funcorp: bool) -> bytes:
-    return bytes(Packet().byte(ROOM_ENTRY).utf(community).utf(communities.flag(community)).utf(name)
-                 .short(players).byte(0).bool(funcorp).bool(False))
+    return bytes(
+        Packet()
+        .byte(ROOM_ENTRY)
+        .utf(community)
+        .utf(communities.flag(community))
+        .utf(name)
+        .short(players)
+        .byte(0)
+        .bool(funcorp)
+        .bool(False)
+    )
 
 
 def send_room_list(player: Player, mode_id: int) -> None:
     mode = MODE_IDS[mode_id]
-    rooms = sorted((room for room in player.world.rooms.values() if listed(room, mode, player.community)),
-                   key=lambda room: len(room.players), reverse=True)
+    rooms = sorted(
+        (room for room in player.world.rooms.values() if listed(room, mode, player.community)),
+        key=lambda room: len(room.players),
+        reverse=True,
+    )
     packet = Packet(Outgoing.ROOM_LIST).byte(len(MODE_IDS))
     for tab_mode_id in MODE_IDS:
         packet.byte(tab_mode_id)

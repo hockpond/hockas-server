@@ -1,4 +1,5 @@
 """Who belongs to which tribe, and which members are online."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional

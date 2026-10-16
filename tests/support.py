@@ -1,4 +1,5 @@
 """Shared test helpers: a fake client connection and a captcha reader."""
+
 import asyncio
 import base64
 import hashlib
@@ -13,8 +14,43 @@ from server.net.protocol import PacketReader, encode_varint
 TAG = 1234
 store.random_tag = lambda: TAG
 
-CLIENT_SALT = bytes(b & 0xFF for b in [-9, 26, -90, -34, -113, 23, 118, -88, 3, -99, 50, -72, -95, 86, -78, -87, 62,
-                                       -35, 67, -99, -59, -35, -50, 86, -45, -73, -92, 5, 74, 13, 8, -80])
+CLIENT_SALT = bytes(
+    b & 0xFF
+    for b in [
+        -9,
+        26,
+        -90,
+        -34,
+        -113,
+        23,
+        118,
+        -88,
+        3,
+        -99,
+        50,
+        -72,
+        -95,
+        86,
+        -78,
+        -87,
+        62,
+        -35,
+        67,
+        -99,
+        -59,
+        -35,
+        -50,
+        86,
+        -45,
+        -73,
+        -92,
+        5,
+        74,
+        13,
+        8,
+        -80,
+    ]
+)
 
 
 def client_hash(password: str) -> str:
@@ -48,16 +84,24 @@ def read_captcha(payload: bytes) -> str:
     image.byte()
     width, height, count = image.short(), image.short(), image.short()
     pixels = struct.unpack(f'>{count}I', image.rest())
-    ink = {(x // captcha.SCALE, y // captcha.SCALE) for y in range(height) for x in range(width)
-           if pixels[y * width + x] == captcha.INK}
+    ink = {
+        (x // captcha.SCALE, y // captcha.SCALE)
+        for y in range(height)
+        for x in range(width)
+        if pixels[y * width + x] == captcha.INK
+    }
     text = ''
     for i in range(captcha.LETTERS):
         left = 2 + i * captcha.LETTER_WIDTH
         cells = {cell for cell in ink if left <= cell[0] < left + captcha.GLYPH_WIDTH}
         for letter, rows in captcha.FONT.items():
             for top in (1, 2, 3):
-                glyph = {(left + x, top + y) for y, row in enumerate(rows) for x in range(captcha.GLYPH_WIDTH)
-                         if row >> (4 - x) & 1}
+                glyph = {
+                    (left + x, top + y)
+                    for y, row in enumerate(rows)
+                    for x in range(captcha.GLYPH_WIDTH)
+                    if row >> (4 - x) & 1
+                }
                 if glyph == cells:
                     text += letter
     return text
@@ -86,7 +130,7 @@ class FakeWriter:
                 shift += 7
                 if not byte & 0x80:
                     break
-            out.append(data[pos:pos + length])
+            out.append(data[pos : pos + length])
             pos += length
         self.buffer.clear()
         return out
@@ -101,7 +145,8 @@ class Client:
 
     async def __aenter__(self):
         self.reader, self.writer = await asyncio.open_connection(
-            '127.0.0.1', self.port, ssl=self.tls, server_hostname='localhost' if self.tls else None)
+            '127.0.0.1', self.port, ssl=self.tls, server_hostname='localhost' if self.tls else None
+        )
         self.task = asyncio.ensure_future(self._read())
         return self
 

@@ -1,4 +1,5 @@
 """TLS for the game connection: the server certificate is reloaded when its files change."""
+
 from __future__ import annotations
 
 import asyncio

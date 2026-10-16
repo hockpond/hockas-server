@@ -3,8 +3,10 @@
     python tools/maps_sync.py export maps.json.gz [--db server/accounts.db]
     python tools/maps_sync.py import maps.json.gz [--db server/accounts.db]
 
-Import only adds and updates maps (XML, author, category): maps missing from the file stay. The server loads maps at start, so restart it after an import.
+Import only adds and updates maps (XML, author, category): maps missing from the file stay. The server loads maps at
+start, so restart it after an import.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,8 +35,14 @@ def export_maps(db_path: str, out_path: str) -> int:
 
 
 def is_valid_entry(entry) -> bool:
-    return (isinstance(entry, dict) and type(entry.get('code')) is int and type(entry.get('category')) is int
-            and isinstance(entry.get('xml'), str) and bool(entry['xml']) and isinstance(entry.get('author'), str))
+    return (
+        isinstance(entry, dict)
+        and type(entry.get('code')) is int
+        and type(entry.get('category')) is int
+        and isinstance(entry.get('xml'), str)
+        and bool(entry['xml'])
+        and isinstance(entry.get('author'), str)
+    )
 
 
 def read_maps(path: str) -> List[CustomMap]:
@@ -53,11 +61,16 @@ def read_maps(path: str) -> List[CustomMap]:
 def import_maps(db_path: str, in_path: str) -> dict:
     maps = read_maps(in_path)
     with closing(connect(db_path)) as conn:
-        existing = {code: (xml, author, category)
-                    for code, xml, author, category in conn.execute('SELECT code, xml, author, category FROM maps')}
-    updated = sum(1 for custom_map in maps
-                  if custom_map.code in existing
-                  and existing[custom_map.code] != (custom_map.xml, custom_map.author, custom_map.category))
+        existing = {
+            code: (xml, author, category)
+            for code, xml, author, category in conn.execute('SELECT code, xml, author, category FROM maps')
+        }
+    updated = sum(
+        1
+        for custom_map in maps
+        if custom_map.code in existing
+        and existing[custom_map.code] != (custom_map.xml, custom_map.author, custom_map.category)
+    )
     new_codes = save_maps(db_path, maps, keep_author=False)
     return {'in_file': len(maps), 'new': len(new_codes), 'updated': updated, 'total': len(existing) + len(new_codes)}
 
@@ -66,14 +79,16 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('action', choices=('export', 'import'))
     parser.add_argument('file', help='.json.gz export')
-    parser.add_argument('--db', default=DEFAULT_PATH, help='server database (default: the server\'s accounts.db)')
+    parser.add_argument('--db', default=DEFAULT_PATH, help="server database (default: the server's accounts.db)")
     args = parser.parse_args(argv)
     if args.action == 'export':
         print(f'exported {export_maps(args.db, args.file)} maps to {args.file}')
     else:
         result = import_maps(args.db, args.file)
-        print(f"imported {result['in_file']} maps: {result['new']} new, {result['updated']} updated, "
-              f"{result['total']} in the database")
+        print(
+            f'imported {result["in_file"]} maps: {result["new"]} new, {result["updated"]} updated, '
+            f'{result["total"]} in the database'
+        )
 
 
 if __name__ == '__main__':

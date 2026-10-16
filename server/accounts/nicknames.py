@@ -1,4 +1,5 @@
 """Name#0000 tags: a random one per account, a fixed one per staff role (wiki: Rules)."""
+
 from __future__ import annotations
 
 import random
