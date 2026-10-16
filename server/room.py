@@ -39,6 +39,16 @@ BOOTCAMP_RESPAWN_SECONDS = 2
 SURVIVOR_DEATH_POINTS = 1
 SURVIVOR_ALIVE_POINTS = 10
 
+# soulmate maps link mice two by two in player-list order
+def soulmates_first(players: List[Player]) -> List[Player]:
+    by_name = {name_key(p.name): p for p in players}
+    couples: List[Player] = []
+    for p in players:
+        mate = by_name.get(name_key(p.soulmate)) if p.soulmate else None
+        if mate and mate is not p and p not in couples and mate not in couples:
+            couples += [p, mate]
+    return couples + [p for p in players if p not in couples]
+
 
 class Room:
     def __init__(self, world: World, name: str):
@@ -308,7 +318,7 @@ class Room:
             new_map.int(0).utf('').byte(0)  # no XML: vanilla map built into the client
         player.send(new_map.bool(False).bool(False).bool(False).bool(False).int(0))
         player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
-                    .raw(b''.join(p.player_info() for p in self.players)))
+                    .raw(b''.join(p.player_info() for p in soulmates_first(self.players))))
         shaman_ids = [p.id for p in self.players if p.is_shaman] + [0, 0]
         player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))

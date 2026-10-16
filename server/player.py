@@ -43,6 +43,7 @@ class Player:
         self.collected_bonuses: Set[int] = set()
         self.gender = 0
         self.tribulle_online = False
+        self.soulmate = ''
         self.silence = 1
         self.silence_reason = ''
         self.language = 'en'

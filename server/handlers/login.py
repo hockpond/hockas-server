@@ -66,6 +66,7 @@ def finish_login(player: Player, name: str, registered: bool, room: str) -> None
         player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
         player.xp, player.title, player.skills = account.xp, account.title, account.skills
         player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
+        player.soulmate = player.world.accounts.soulmate(name) or ''
         titles = account_titles(account, player.roles)
         if player.title not in titles:
             player.title = progress.STARTING_TITLE

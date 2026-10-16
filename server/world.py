@@ -32,6 +32,7 @@ class World:
         self._player_ids = itertools.count(1)
         self.stopped = asyncio.Event()
         self.channels = Channels()
+        self.proposals: Dict[str, str] = {}
         self.shutdown_task: Optional[asyncio.Task] = None
 
     def next_player_id(self) -> int:

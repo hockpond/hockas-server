@@ -23,6 +23,7 @@ LISTS = ('friends', 'ignores')
 ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop_fraise': STARTING_FRAISE,
                  'shop_items': "'{}'", 'xp': 0, 'title': 0, 'skills': "'{}'", 'gender': 0,
                  'roles': "'[]'", 'playtime': 0, 'last_seen': 0, 'tag': 0, 'pbkdf2_rounds': LEGACY_PBKDF2_ROUNDS,
+                 'soulmate': "''",
                  **{column: 0 for column in STAT_COLUMNS}}
 
 
@@ -294,6 +295,34 @@ class Accounts:
             row = conn.execute('SELECT rowid, name, gender, last_seen, roles, tag FROM accounts WHERE name = ?',
                                (name,)).fetchone()
         return ContactInfo(row[0], tagged(row[1], json.loads(row[4]), row[5]), row[2], row[3]) if row else None
+
+    def soulmate(self, name: str) -> Optional[str]:
+        name = base_name(name)
+        with self._connect() as conn:
+            row = conn.execute('SELECT partner.name, partner.roles, partner.tag FROM accounts JOIN accounts AS partner'
+                               ' ON partner.name = accounts.soulmate WHERE accounts.name = ?', (name,)).fetchone()
+        return tagged(row[0], json.loads(row[1]), row[2]) if row else None
+
+    def marry(self, name: str, partner: str) -> bool:
+        name, partner = base_name(name), base_name(partner)
+        if name.lower() == partner.lower():
+            return False
+        with self._connect() as conn:
+            rows = conn.execute("SELECT name FROM accounts WHERE name IN (?, ?) AND soulmate = ''",
+                                (name, partner)).fetchall()
+            if len(rows) != 2:
+                return False
+            names = {row[0].lower(): row[0] for row in rows}
+            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (names[partner.lower()], name))
+            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (names[name.lower()], partner))
+        return True
+
+    def divorce(self, name: str) -> Optional[str]:
+        partner = self.soulmate(name)
+        with self._connect() as conn:
+            conn.execute("UPDATE accounts SET soulmate = '' WHERE name IN (?, ?)",
+                         (base_name(name), base_name(partner or name)))
+        return partner
 
     def set_last_seen(self, name: str, timestamp: int) -> None:
         name = base_name(name)

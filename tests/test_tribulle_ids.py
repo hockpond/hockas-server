@@ -23,6 +23,9 @@ REPLIES = {
     'LEAVE_CHANNEL_RESULT': 'InLeaveChannelResult', 'CHANNEL_MEMBERS_RESULT': 'InListChannelMembersResult',
     'SILENCE_RESULT': 'InSetSilenceModeResult', 'CHANNEL_JOINED': 'InChannelMemberJoined',
     'CHANNEL_LEFT': 'InChannelMemberLeft', 'CHANNEL_MESSAGE': 'InChannelMessage', 'WHISPER': 'InWhisperMessage',
+    'PROPOSE_MARRIAGE_RESULT': 'InProposeMarriageResult', 'ANSWER_MARRIAGE_RESULT': 'InAnswerMarriageResult',
+    'DIVORCE_RESULT': 'InRequestDivorceResult', 'MARRIAGE_PROPOSED': 'InMarriageProposed',
+    'MARRIED': 'InMarriageCelebrated', 'MARRIAGE_REFUSED': 'InMarriageRefused', 'DIVORCED': 'InDivorced',
 }
 REQUESTS = {
     'CHANGE_GENDER': 'TribulleByteParamRequest', 'CHANGE_AVATAR': 'TribulleIntParamRequest',
@@ -32,6 +35,8 @@ REQUESTS = {
     'SEND_CHANNEL_MESSAGE': 'OutSendChannelMessage', 'SEND_TRIBE_MESSAGE': 'OutSendTribeMessage',
     'SEND_WHISPER': 'OutSendWhisper', 'JOIN_CHANNEL': 'OutJoinChannel', 'LEAVE_CHANNEL': 'OutLeaveChannel',
     'CHANNEL_MEMBERS': 'OutListChannelMembers', 'SET_SILENCE': 'OutSetSilenceMode',
+    'PROPOSE_MARRIAGE': 'OutProposeMarriage', 'ANSWER_MARRIAGE': 'OutAnswerMarriageProposal',
+    'REQUEST_DIVORCE': 'OutRequestDivorce',
 }
 
 
