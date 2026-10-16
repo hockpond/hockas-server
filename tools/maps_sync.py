@@ -3,8 +3,7 @@
     python tools/maps_sync.py export maps.json.gz [--db server/accounts.db]
     python tools/maps_sync.py import maps.json.gz [--db server/accounts.db]
 
-Import only adds and updates maps (like a capture): maps missing from the file stay, and a map already in the
-database keeps its author. The server loads maps at start, so restart it after an import.
+Import only adds and updates maps (XML, author, category): maps missing from the file stay. The server loads maps at start, so restart it after an import.
 """
 from __future__ import annotations
 
@@ -49,9 +48,10 @@ def read_maps(path: str) -> List[CustomMap]:
 def import_maps(db_path: str, in_path: str) -> dict:
     maps = read_maps(in_path)
     with closing(connect(db_path)) as conn:
-        before = {code: (xml, category) for code, xml, category in conn.execute('SELECT code, xml, category FROM maps')}
-    updated = sum(1 for m in maps if m.code in before and before[m.code] != (m.xml, m.category))
-    new = save_maps(db_path, maps)
+        before = {code: (xml, author, category)
+                  for code, xml, author, category in conn.execute('SELECT code, xml, author, category FROM maps')}
+    updated = sum(1 for m in maps if m.code in before and before[m.code] != (m.xml, m.author, m.category))
+    new = save_maps(db_path, maps, keep_author=False)
     return {'in_file': len(maps), 'new': len(new), 'updated': updated, 'total': len(before) + len(new)}
 
 

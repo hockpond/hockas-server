@@ -29,7 +29,7 @@ class MapsSyncTest(unittest.TestCase):
         self.assertEqual(result, {'in_file': 2, 'new': 1, 'updated': 1, 'total': 3})
         maps = Maps.load(self.cloud).by_code
         self.assertEqual(sorted(maps), [1001, 1002, 1003])
-        self.assertEqual((maps[1001].xml, maps[1001].author), (XML + '<!-- v2 -->', 'Cloud'))
+        self.assertEqual((maps[1001].xml, maps[1001].author), (XML + '<!-- v2 -->', 'Local'))
         self.assertEqual(maps[1002].author, 'Kept')
         self.assertEqual((maps[1003].author, maps[1003].category), ('New', 17))
 
