@@ -4,11 +4,15 @@ from __future__ import annotations
 import random
 import struct
 import zlib
+from typing import Set, Tuple
 
 LETTERS = 4
 SCALE = 3
 LETTER_WIDTH = 6
 GLYPH_WIDTH = 5
+LEFT_MARGIN = 2
+MIN_TOP, MAX_TOP = 1, 3
+GRID_COLUMNS, GRID_ROWS = LETTERS * LETTER_WIDTH + 3, 11
 FONT = {
     'A': (14, 17, 17, 31, 17, 17, 17), 'B': (30, 17, 17, 30, 17, 17, 30), 'C': (14, 17, 16, 16, 16, 17, 14),
     'D': (30, 17, 17, 17, 17, 17, 30), 'E': (31, 16, 16, 30, 16, 16, 31), 'F': (31, 16, 16, 30, 16, 16, 16),
@@ -26,15 +30,19 @@ def new_text() -> str:
     return ''.join(random.choices(list(FONT), k=LETTERS))
 
 
+def inked_cells(text: str) -> Set[Tuple[int, int]]:
+    cells = set()
+    for position, letter in enumerate(text):
+        left, top = LEFT_MARGIN + position * LETTER_WIDTH, random.randint(MIN_TOP, MAX_TOP)
+        for y, glyph_row in enumerate(FONT[letter]):
+            cells |= {(left + x, top + y) for x in range(GLYPH_WIDTH) if glyph_row >> (GLYPH_WIDTH - 1 - x) & 1}
+    return cells
+
+
 def render(text: str) -> bytes:
     """zlib(varint colour mode 0, width, height, pixel count, ARGB pixels), as InCaptcha reads it."""
-    columns, rows = LETTERS * LETTER_WIDTH + 3, 11
-    ink = set()
-    for i, letter in enumerate(text):
-        top = random.randint(1, 3)
-        for y, glyph_row in enumerate(FONT[letter]):
-            ink |= {(2 + i * LETTER_WIDTH + x, top + y) for x in range(GLYPH_WIDTH) if glyph_row >> (4 - x) & 1}
-    width, height = columns * SCALE, rows * SCALE
+    ink = inked_cells(text)
+    width, height = GRID_COLUMNS * SCALE, GRID_ROWS * SCALE
     pixels = [INK if (x // SCALE, y // SCALE) in ink else PAPER for y in range(height) for x in range(width)]
     return zlib.compress(b'\x00' + struct.pack('>HHH', width, height, len(pixels))
                          + struct.pack(f'>{len(pixels)}I', *pixels))

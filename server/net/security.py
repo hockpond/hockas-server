@@ -56,7 +56,8 @@ class Throttle:
         if key not in table and len(table) >= self.limits.tracked_keys:
             del table[next(iter(table))]
         events = table.setdefault(key, deque())
-        while events and events[0] <= self.clock() - window:
+        cutoff = self.clock() - window
+        while events and events[0] <= cutoff:
             events.popleft()
         return events
 
@@ -96,7 +97,9 @@ class Throttle:
         self.account_lock_level.pop(account, None)
 
     def signup_allowed(self, ip: str) -> bool:
-        return not is_public(ip) or len(self._recent(self.signups, ip, self.limits.signup_window)) < self.limits.signups_per_ip
+        if not is_public(ip):
+            return True
+        return len(self._recent(self.signups, ip, self.limits.signup_window)) < self.limits.signups_per_ip
 
     def signed_up(self, ip: str) -> None:
         self._recent(self.signups, ip, self.limits.signup_window).append(self.clock())

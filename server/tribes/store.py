@@ -6,7 +6,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import List, Optional, Tuple
+from typing import List, NamedTuple, Optional, Tuple
 
 from server.accounts.nicknames import base_name, tagged
 from server.db import transaction
@@ -96,6 +96,11 @@ class Tribe:
         return len(self.ranks) - 1
 
 
+class Membership(NamedTuple):
+    tribe: Tribe
+    rank: Rank
+
+
 @dataclass(frozen=True)
 class Member:
     account_id: int
@@ -143,11 +148,11 @@ class Tribes:
             row = conn.execute('SELECT id FROM tribes WHERE name = ?', (name,)).fetchone()
             return self._load(conn, row[0]) if row else None
 
-    def membership(self, name: str) -> Optional[Tuple[Tribe, Rank]]:
+    def membership(self, name: str) -> Optional[Membership]:
         with transaction(self.path) as conn:
             row = conn.execute('SELECT tribe, rank FROM tribe_members WHERE name = ?', (base_name(name),)).fetchone()
             tribe = self._load(conn, row[0]) if row else None
-        return (tribe, tribe.rank(row[1])) if tribe else None
+        return Membership(tribe, tribe.rank(row[1])) if tribe else None
 
     def members(self, tribe_id: int) -> List[Member]:
         with transaction(self.path) as conn:

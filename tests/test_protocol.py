@@ -54,6 +54,16 @@ class FramingTest(unittest.TestCase):
             return await read_frame(reader)
         self.assertEqual(asyncio.run(read()), b'abc')
 
+    def test_endless_varints_are_refused(self):
+        async def read():
+            reader = asyncio.StreamReader()
+            reader.feed_data(b'\xff' * 10_000)
+            return await read_frame(reader)
+        with self.assertRaises(ConnectionError):
+            asyncio.run(read())
+        with self.assertRaises(ValueError):
+            PacketReader(b'\xff' * 10_000).varint()
+
 
 if __name__ == '__main__':
     unittest.main()

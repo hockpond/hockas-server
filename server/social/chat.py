@@ -88,12 +88,17 @@ def leave_channel(player: Player, sequence: int, name: str) -> None:
 
 
 def channel_message(player: Player, sequence: int, name: str, message: str) -> None:
+    code = Tribulle.CHANNEL_MESSAGE_RESULT
     members = player.world.channels.of(name)
+    if player not in members:
+        return result(player, code, sequence, Tribulle.IMPOSSIBLE)
+    if is_muted(player):
+        return result(player, code, sequence, Tribulle.MUTED)
     message = message.strip()
-    outcome = (Tribulle.IMPOSSIBLE if player not in members else Tribulle.MUTED if is_muted(player) else
-               Tribulle.TOO_LONG if len(message) > MAX_MESSAGE else Tribulle.SUCCESS)
-    result(player, Tribulle.CHANNEL_MESSAGE_RESULT, sequence, outcome)
-    if outcome != Tribulle.SUCCESS or not message:
+    if len(message) > MAX_MESSAGE:
+        return result(player, code, sequence, Tribulle.TOO_LONG)
+    result(player, code, sequence)
+    if not message:
         return
     packet = tribulle(Tribulle.CHANNEL_MESSAGE).utf(player.name).int(community(player)).utf(name).utf(message)
     for member in members:
@@ -107,10 +112,11 @@ def channel_members(player: Player, sequence: int, name: str) -> None:
 
 
 REQUESTS = {
-    Tribulle.SEND_WHISPER: lambda p, r: whisper(p, r.int(), r.utf(), r.utf()),
-    Tribulle.SET_SILENCE: lambda p, r: set_silence(p, r.int(), r.byte(), r.utf()),
-    Tribulle.JOIN_CHANNEL: lambda p, r: join_channel(p, r.int(), r.utf(), r.byte()),
-    Tribulle.LEAVE_CHANNEL: lambda p, r: leave_channel(p, r.int(), r.utf()),
-    Tribulle.SEND_CHANNEL_MESSAGE: lambda p, r: channel_message(p, r.int(), r.utf(), r.utf()),
-    Tribulle.CHANNEL_MEMBERS: lambda p, r: channel_members(p, r.int(), r.utf()),
+    Tribulle.SEND_WHISPER: lambda player, packet: whisper(player, packet.int(), packet.utf(), packet.utf()),
+    Tribulle.SET_SILENCE: lambda player, packet: set_silence(player, packet.int(), packet.byte(), packet.utf()),
+    Tribulle.JOIN_CHANNEL: lambda player, packet: join_channel(player, packet.int(), packet.utf(), packet.byte()),
+    Tribulle.LEAVE_CHANNEL: lambda player, packet: leave_channel(player, packet.int(), packet.utf()),
+    Tribulle.SEND_CHANNEL_MESSAGE:
+        lambda player, packet: channel_message(player, packet.int(), packet.utf(), packet.utf()),
+    Tribulle.CHANNEL_MEMBERS: lambda player, packet: channel_members(player, packet.int(), packet.utf()),
 }

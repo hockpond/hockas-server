@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import re
 import time
-from typing import TYPE_CHECKING, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Optional, Tuple
 
 from server.accounts.roles import Role
 from server.accounts.store import Sanction
+from server.commands.player import online_names_with_role
 from server.commands.registry import command
 from server.commands.room import vote_ban
 from server.game.messages import PINK, send_info_window, send_message, send_translated
@@ -18,15 +19,18 @@ if TYPE_CHECKING:
     from server.game.player import Player
 
 MODERATION = (Role.MODERATOR, Role.ARBITRE)
+SECONDS_PER_HOUR = 3600
+DATE_FORMAT = '%d/%m/%Y %H:%M:%S'
 
 
 def parse_sanction(argument: str, with_hours: bool = True) -> Optional[Tuple[str, Optional[int], str]]:
-    words = argument.split(' ', 2 if with_hours else 1)
-    if with_hours:
-        if len(words) < 2 or not words[1].isdigit():
-            return None
-        return words[0], int(words[1]), words[2] if len(words) > 2 else ''
-    return (words[0], None, words[1] if len(words) > 1 else '') if words[0] else None
+    if not with_hours:
+        name, _, reason = argument.partition(' ')
+        return (name, None, reason) if name else None
+    words = argument.split(' ', 2)
+    if len(words) < 2 or not words[1].isdigit():
+        return None
+    return words[0], int(words[1]), words[2] if len(words) > 2 else ''
 
 
 def account_name(player: Player, name: str) -> Optional[str]:
@@ -36,7 +40,7 @@ def account_name(player: Player, name: str) -> Optional[str]:
 
 def announce(player: Player, target: Optional[Player], key: str, *args: object) -> None:
     """Pink sanction message for the target's room, and the moderator wherever they are."""
-    listeners = [p for p in target.room.players if p is not target] if target and target.room else []
+    listeners = [member for member in target.room.players if member is not target] if target and target.room else []
     if player not in listeners:
         listeners.append(player)
     for listener in listeners:
@@ -51,13 +55,12 @@ def ban(player: Player, name: str, hours: Optional[int], reason: str) -> None:
     player.world.accounts.add_sanction(name, 'ban', hours, reason, player.name, offline=target is None)
     if hours is None:
         announce(player, target, 'MessageBanDefSalon', name, reason)
+        notice = legacy_packet(Outgoing.LEGACY_BANNED_AT_LOGIN, reason)
     else:
         announce(player, target, 'Message_Ban', name, hours, reason)
+        notice = legacy_packet(Outgoing.LEGACY_BANNED, hours * SECONDS_PER_HOUR * 1000, reason)
     if target:
-        if hours is None:
-            target.send(legacy_packet(Outgoing.LEGACY_BANNED_AT_LOGIN, reason))
-        else:
-            target.send(legacy_packet(Outgoing.LEGACY_BANNED, hours * 3600 * 1000, reason))
+        target.send(notice)
         target.writer.close()
 
 
@@ -122,11 +125,13 @@ def sanction_history(player: Player, argument: str) -> None:
     if not name:
         return
     history = player.world.accounts.sanctions(name)
-    running = [s for s in history if is_running(s)]
+    running = [sanction for sanction in history if is_running(sanction)]
     lines = [f"<p align='center'><N>Sanction logs for <V>{name}</V></N></p>"]
     if running:
         lines += ['<N>Currently running sanctions:</N>', *map(sanction_line, running), '<br>']
-    lines += [sanction_line(s) for s in history if not is_running(s)] or ([] if running else ['<N>No sanction.</N>'])
+    lines += [sanction_line(sanction) for sanction in history if not is_running(sanction)]
+    if not history:
+        lines.append('<N>No sanction.</N>')
     send_info_window(player, 'casier', '<p align=\'left\'>' + '<br>'.join(lines) + '</p>')
 
 
@@ -134,16 +139,16 @@ def is_running(sanction: Sanction) -> bool:
     return not sanction.revoked and sanction.seconds_left() != 0
 
 
-def when(timestamp: int) -> str:
-    return time.strftime('%d/%m/%Y %H:%M:%S', time.localtime(timestamp))
+def format_time(timestamp: int) -> str:
+    return time.strftime(DATE_FORMAT, time.localtime(timestamp))
 
 
 def sanction_line(sanction: Sanction) -> str:
-    duration = 'DEF' if sanction.until is None else f'{(sanction.until - sanction.created) // 3600}h'
+    duration = 'DEF' if sanction.until is None else f'{(sanction.until - sanction.created) // SECONDS_PER_HOUR}h'
     origin = ' (offline)' if sanction.offline else ''
-    dates = when(sanction.created) + ('' if sanction.until is None else f' → {when(sanction.until)}')
+    dates = format_time(sanction.created) + ('' if sanction.until is None else f' → {format_time(sanction.until)}')
     if sanction.revoked and sanction.revoked_at:
-        dates += f'  |  {when(sanction.revoked_at)}'
+        dates += f'  |  {format_time(sanction.revoked_at)}'
     line = (f'- <b><V>{sanction.kind.upper()} {duration}</V></b>{origin} by <N>{sanction.author}</N> : '
             f'<BL>{sanction.reason}</BL>')
     if sanction.revoked:
@@ -182,7 +187,7 @@ def list_rooms(player: Player, argument: str) -> None:
 def list_room_players(player: Player, argument: str) -> None:
     room = player.world.rooms.get(argument) if argument else player.room
     if room:
-        send_message(player, f'<BL>{room.name}</BL> : ' + ', '.join(p.name for p in room.players))
+        send_message(player, f'<BL>{room.name}</BL> : ' + ', '.join(member.name for member in room.players))
 
 
 @command('closeroom', roles=MODERATION)
@@ -193,11 +198,11 @@ def close_room(player: Player, argument: str) -> None:
             target.join_room(DEFAULT_ROOM)
 
 
-def list_role(role: Role):
-    def show(player: Player, argument: str) -> None:
-        names = sorted(p.name for p in player.world.players() if role in p.roles)
+def list_role(role: Role) -> Callable[[Player, str], None]:
+    def list_online_members(player: Player, argument: str) -> None:
+        names = online_names_with_role(player, role)
         send_message(player, f'<BL>{role.name.lower()}</BL> : ' + (', '.join(names) or '-'))
-    return show
+    return list_online_members
 
 
 for list_name, listed_role in (('lsmodo', Role.MODERATOR), ('lsarb', Role.ARBITRE), ('lsmc', Role.MAPCREW),

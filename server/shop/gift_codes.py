@@ -12,14 +12,15 @@ from server.shop.catalog import CODE_REWARDS
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 GROUPS, GROUP_LENGTH = 3, 4
 MAX_PER_BATCH = 100
+SELECT_CODES = 'SELECT code, reward, created, author, redeemed_by, redeemed_at FROM gift_codes'
 
 
 def normalize(text: str) -> str:
-    return ''.join(c for c in text.upper() if c.isalnum())
+    return ''.join(char for char in text.upper() if char.isalnum())
 
 
 def show(code: str) -> str:
-    return '-'.join(code[i:i + GROUP_LENGTH] for i in range(0, len(code), GROUP_LENGTH))
+    return '-'.join(code[start:start + GROUP_LENGTH] for start in range(0, len(code), GROUP_LENGTH))
 
 
 def new_code() -> str:
@@ -52,15 +53,15 @@ class GiftCodes:
         with transaction(self.path) as conn:
             while len(codes) < count:
                 code = new_code()
-                if conn.execute('INSERT OR IGNORE INTO gift_codes (code, reward, created, author) VALUES (?, ?, ?, ?)',
-                                (code, reward, int(time.time()), author)).rowcount:
+                inserted = conn.execute('INSERT OR IGNORE INTO gift_codes (code, reward, created, author)'
+                                        ' VALUES (?, ?, ?, ?)', (code, reward, int(time.time()), author)).rowcount
+                if inserted:
                     codes.append(code)
         return codes
 
     def get(self, code: str) -> Optional[GiftCode]:
         with transaction(self.path) as conn:
-            row = conn.execute('SELECT code, reward, created, author, redeemed_by, redeemed_at FROM gift_codes'
-                               ' WHERE code = ?', (normalize(code),)).fetchone()
+            row = conn.execute(SELECT_CODES + ' WHERE code = ?', (normalize(code),)).fetchone()
         return GiftCode(*row) if row else None
 
     def redeem(self, code: str, name: str) -> bool:
@@ -71,7 +72,6 @@ class GiftCodes:
 
     def unused(self, reward: Optional[str] = None) -> List[GiftCode]:
         with transaction(self.path) as conn:
-            rows = conn.execute('SELECT code, reward, created, author, redeemed_by, redeemed_at FROM gift_codes'
-                                ' WHERE redeemed_by IS NULL AND (? IS NULL OR reward = ?) ORDER BY created, code',
-                                (reward, reward)).fetchall()
+            rows = conn.execute(SELECT_CODES + ' WHERE redeemed_by IS NULL AND (? IS NULL OR reward = ?)'
+                                ' ORDER BY created, code', (reward, reward)).fetchall()
         return [GiftCode(*row) for row in rows]

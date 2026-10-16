@@ -1,7 +1,7 @@
 """Room list window (chat bar button): game mode tabs and the rooms open in each mode."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, Dict
 
 from server.game import communities
 from server.net.dispatch import handles
@@ -23,8 +23,8 @@ def first_room(mode: str) -> str:
 
 
 def listed(room: Room, mode: str, community: str) -> bool:
-    return room.mode == mode and room.players and not room.password and room.owner_name() is None \
-        and room.community == community
+    return bool(room.mode == mode and room.players and not room.password and room.owner_name() is None
+                and room.community == community)
 
 
 def room_entry(community: str, name: str, players: int, funcorp: bool) -> bytes:
@@ -34,16 +34,17 @@ def room_entry(community: str, name: str, players: int, funcorp: bool) -> bytes:
 
 def send_room_list(player: Player, mode_id: int) -> None:
     mode = MODE_IDS[mode_id]
-    rooms: List[Room] = sorted((room for room in player.world.rooms.values() if listed(room, mode, player.community)),
-                               key=lambda room: -len(room.players))
+    rooms = sorted((room for room in player.world.rooms.values() if listed(room, mode, player.community)),
+                   key=lambda room: len(room.players), reverse=True)
     packet = Packet(Outgoing.ROOM_LIST).byte(len(MODE_IDS))
-    for listed_id in MODE_IDS:
-        packet.byte(listed_id)
+    for tab_mode_id in MODE_IDS:
+        packet.byte(tab_mode_id)
     packet.byte(mode_id)
     for room in rooms:
         packet.raw(room_entry(player.community, room.short_name, len(room.players), room.funcorp.active))
-    if not any(room.short_name == first_room(mode) for room in rooms):
-        packet.raw(room_entry(player.community, first_room(mode), 0, False))
+    default_room = first_room(mode)
+    if not any(room.short_name == default_room for room in rooms):
+        packet.raw(room_entry(player.community, default_room, 0, False))
     player.send(packet)
 
 
@@ -51,6 +52,6 @@ def send_room_list(player: Player, mode_id: int) -> None:
 def on_room_list(player: Player, packet: PacketReader) -> None:
     mode_id = packet.byte()
     if mode_id not in MODE_IDS:
-        current = player.room.mode if player.room else 'normal'
-        mode_id = next((i for i, mode in MODE_IDS.items() if mode == current), DEFAULT_MODE)
+        current_mode = player.room.mode if player.room else 'normal'
+        mode_id = next((known_id for known_id, mode in MODE_IDS.items() if mode == current_mode), DEFAULT_MODE)
     send_room_list(player, mode_id)

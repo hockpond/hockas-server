@@ -27,6 +27,8 @@ ADDED_COLUMNS = {'cheese': 0, 'firsts': 0, 'shop_cheese': STARTING_CHEESE, 'shop
                  'soulmate': "''", 'consumables': "'{\"0\": 10}'", 'quickbar': "'[]'",
                  'timed': "'{}'", 'rewards': "'{}'",
                  **{column: 0 for column in STAT_COLUMNS}}
+SANCTION_COLUMNS = 'kind, until, reason, author, created, revoked, revoked_by, revoked_at, offline'
+SECONDS_PER_HOUR = 3600
 
 
 class NameTaken(Exception):
@@ -112,10 +114,10 @@ class Accounts:
         conn.execute('CREATE TABLE IF NOT EXISTS sanctions (id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE,'
                      ' kind TEXT, until INTEGER, reason TEXT, author TEXT, created INTEGER, revoked INTEGER DEFAULT 0)')
         sanction_columns = {row[1] for row in conn.execute('PRAGMA table_info(sanctions)')}
-        for column, kind in (('revoked_by', "TEXT NOT NULL DEFAULT ''"), ('revoked_at', 'INTEGER'),
-                             ('offline', 'INTEGER NOT NULL DEFAULT 0')):
+        for column, definition in (('revoked_by', "TEXT NOT NULL DEFAULT ''"), ('revoked_at', 'INTEGER'),
+                                   ('offline', 'INTEGER NOT NULL DEFAULT 0')):
             if column not in sanction_columns:
-                conn.execute(f'ALTER TABLE sanctions ADD COLUMN {column} {kind}')
+                conn.execute(f'ALTER TABLE sanctions ADD COLUMN {column} {definition}')
         for (name,) in conn.execute('SELECT name FROM accounts WHERE tag = 0').fetchall():
             conn.execute('UPDATE accounts SET tag = ? WHERE name = ?', (random_tag(), name))
         for table in LISTS:
@@ -164,11 +166,14 @@ class Accounts:
                                (name,)).fetchone()
         if not row:
             return None
-        skills = {int(skill): level for skill, level in json.loads(row[9]).items()}
-        return Account(*row[:8], items=json.loads(row[8]), skills=skills, gender=row[10], roles=json.loads(row[11]),
-                       playtime=row[12], tag=row[13],
-                       consumables={int(i): n for i, n in json.loads(row[14]).items()}, quickbar=json.loads(row[15]),
-                       timed=json.loads(row[16]), rewards=json.loads(row[17]), stats=dict(zip(STAT_COLUMNS, row[18:])))
+        (name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, items, skills, gender, roles, playtime,
+         tag, consumables, quickbar, timed, rewards, *stats) = row
+        return Account(name, created, cheese, firsts, xp, title, shop_cheese, shop_fraise, items=json.loads(items),
+                       skills={int(skill_id): level for skill_id, level in json.loads(skills).items()},
+                       gender=gender, roles=json.loads(roles), playtime=playtime, tag=tag,
+                       consumables={int(item_id): count for item_id, count in json.loads(consumables).items()},
+                       quickbar=json.loads(quickbar), timed=json.loads(timed), rewards=json.loads(rewards),
+                       stats=dict(zip(STAT_COLUMNS, stats)))
 
     def add_stats(self, name: str, cheese: int, firsts: int, xp: int) -> Tuple[int, int, int]:
         """Adds to the totals and returns the new (cheese, firsts, xp)."""
@@ -187,7 +192,8 @@ class Accounts:
             if deltas:
                 conn.execute('UPDATE accounts SET ' + ', '.join(f'{column} = {column} + ?' for column in deltas)
                              + ' WHERE name = ?', (*deltas.values(), name))
-            row = conn.execute('SELECT ' + ', '.join(STAT_COLUMNS) + ' FROM accounts WHERE name = ?', (name,)).fetchone()
+            row = conn.execute('SELECT ' + ', '.join(STAT_COLUMNS) + ' FROM accounts WHERE name = ?',
+                               (name,)).fetchone()
         return dict(zip(STAT_COLUMNS, row)) if row else {}
 
     def save_inventory(self, name: str, cheese: int, strawberries: int, items: dict) -> None:
@@ -212,7 +218,8 @@ class Accounts:
         name = base_name(name)
         with transaction(self.path) as conn:
             conn.execute('UPDATE accounts SET consumables = ?, quickbar = ? WHERE name = ?',
-                         (json.dumps({str(i): n for i, n in sorted(consumables.items())}), json.dumps(quickbar), name))
+                         (json.dumps({str(item_id): count for item_id, count in sorted(consumables.items())}),
+                          json.dumps(quickbar), name))
 
     def save_timed(self, name: str, timed: dict) -> None:
         name = base_name(name)
@@ -252,7 +259,8 @@ class Accounts:
             self._revoke(conn, name, kind, author, now)
             conn.execute('INSERT INTO sanctions (name, kind, until, reason, author, created, offline)'
                          ' VALUES (?, ?, ?, ?, ?, ?, ?)',
-                         (name, kind, None if hours is None else now + hours * 3600, reason, author, now, offline))
+                         (name, kind, None if hours is None else now + hours * SECONDS_PER_HOUR, reason, author, now,
+                          offline))
 
     @staticmethod
     def _revoke(conn: sqlite3.Connection, name: str, kind: str, author: str, now: int) -> bool:
@@ -263,7 +271,7 @@ class Accounts:
     def active_sanction(self, name: str, kind: str) -> Optional[Sanction]:
         name = base_name(name)
         with transaction(self.path) as conn:
-            row = conn.execute('SELECT kind, until, reason, author, created, revoked, revoked_by, revoked_at, offline FROM sanctions WHERE name = ?'
+            row = conn.execute(f'SELECT {SANCTION_COLUMNS} FROM sanctions WHERE name = ?'
                                ' AND kind = ? AND revoked = 0 AND (until IS NULL OR until > ?) ORDER BY id DESC',
                                (name, kind, int(time.time()))).fetchone()
         return Sanction(*row) if row else None
@@ -276,8 +284,8 @@ class Accounts:
     def sanctions(self, name: str) -> List[Sanction]:
         name = base_name(name)
         with transaction(self.path) as conn:
-            rows = conn.execute('SELECT kind, until, reason, author, created, revoked, revoked_by, revoked_at, offline FROM sanctions WHERE name = ?'
-                                ' ORDER BY id DESC', (name,)).fetchall()
+            rows = conn.execute(f'SELECT {SANCTION_COLUMNS} FROM sanctions WHERE name = ? ORDER BY id DESC',
+                                (name,)).fetchall()
         return [Sanction(*row) for row in rows]
 
     def contacts(self, table: str, owner: str) -> List[str]:
@@ -291,7 +299,8 @@ class Accounts:
         owner = base_name(owner)
         name = base_name(name)
         with transaction(self.path) as conn:
-            return conn.execute(f'SELECT 1 FROM {table} WHERE owner = ? AND name = ?', (owner, name)).fetchone() is not None
+            row = conn.execute(f'SELECT 1 FROM {table} WHERE owner = ? AND name = ?', (owner, name)).fetchone()
+        return row is not None
 
     def add_contact(self, table: str, owner: str, name: str) -> None:
         owner = base_name(owner)
@@ -315,14 +324,20 @@ class Accounts:
         with transaction(self.path) as conn:
             row = conn.execute('SELECT rowid, name, gender, last_seen, roles, tag FROM accounts WHERE name = ?',
                                (name,)).fetchone()
-        return ContactInfo(row[0], tagged(row[1], json.loads(row[4]), row[5]), row[2], row[3]) if row else None
+        if not row:
+            return None
+        account_id, account_name, gender, last_seen, roles, tag = row
+        return ContactInfo(account_id, tagged(account_name, json.loads(roles), tag), gender, last_seen)
 
     def soulmate(self, name: str) -> Optional[str]:
         name = base_name(name)
         with transaction(self.path) as conn:
             row = conn.execute('SELECT partner.name, partner.roles, partner.tag FROM accounts JOIN accounts AS partner'
                                ' ON partner.name = accounts.soulmate WHERE accounts.name = ?', (name,)).fetchone()
-        return tagged(row[0], json.loads(row[1]), row[2]) if row else None
+        if not row:
+            return None
+        partner_name, partner_roles, partner_tag = row
+        return tagged(partner_name, json.loads(partner_roles), partner_tag)
 
     def marry(self, name: str, partner: str) -> bool:
         name, partner = base_name(name), base_name(partner)
@@ -333,9 +348,9 @@ class Accounts:
                                 (name, partner)).fetchall()
             if len(rows) != 2:
                 return False
-            names = {row[0].lower(): row[0] for row in rows}
-            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (names[partner.lower()], name))
-            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (names[name.lower()], partner))
+            stored_names = {stored.lower(): stored for (stored,) in rows}
+            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (stored_names[partner.lower()], name))
+            conn.execute('UPDATE accounts SET soulmate = ? WHERE name = ?', (stored_names[name.lower()], partner))
         return True
 
     def divorce(self, name: str) -> Optional[str]:

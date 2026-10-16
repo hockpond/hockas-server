@@ -6,14 +6,17 @@ import struct
 
 from server.net.opcodes import Outgoing
 
+MAX_FRAME = 1 << 20
+MAX_VARINT_BITS = 70
 
-def encode_varint(n: int) -> bytes:
+
+def encode_varint(value: int) -> bytes:
     """Signed LEB128, same as the client's OutPacket.writeVarInt / VarIntReader.readVarInt."""
     out = bytearray()
     while True:
-        byte = n & 0x7F
-        n >>= 7
-        done = (n == 0 and not byte & 0x40) or (n == -1 and byte & 0x40)
+        byte = value & 0x7F
+        value >>= 7
+        done = (value == 0 and not byte & 0x40) or (value == -1 and byte & 0x40)
         out.append(byte | (0 if done else 0x80))
         if done:
             return bytes(out)
@@ -23,9 +26,9 @@ class PacketReader:
     def __init__(self, data: bytes):
         self.data, self.pos = data, 0
 
-    def take(self, n: int) -> bytes:
-        chunk = self.data[self.pos:self.pos + n]
-        self.pos += n
+    def take(self, size: int) -> bytes:
+        chunk = self.data[self.pos:self.pos + size]
+        self.pos += size
         return chunk
 
     def rest(self) -> bytes:
@@ -47,13 +50,15 @@ class PacketReader:
         return self.take(struct.unpack('>H', self.take(2))[0]).decode('utf8', 'replace')
 
     def varint(self) -> int:
-        n = shift = 0
+        value = shift = 0
         while True:
             byte = self.take(1)[0]
-            n |= (byte & 0x7F) << shift
+            value |= (byte & 0x7F) << shift
             shift += 7
             if not byte & 0x80:
-                return n - (1 << shift) if byte & 0x40 else n
+                return value - (1 << shift) if byte & 0x40 else value
+            if shift >= MAX_VARINT_BITS:
+                raise ValueError('varint too long')
 
     def block(self) -> PacketReader:
         """Payload of OutPacket.writeXxteaBlock: short count + count ints (XXTEA is off in the run build)."""
@@ -66,28 +71,28 @@ class Packet:
     def __init__(self, code: tuple = ()):
         self.data = bytearray(code)
 
-    def byte(self, v: int) -> Packet:
-        self.data += struct.pack('>b' if v < 0 else '>B', v)
+    def byte(self, value: int) -> Packet:
+        self.data += struct.pack('>b' if value < 0 else '>B', value)
         return self
 
-    def bool(self, v: bool) -> Packet:
-        self.data += b'\x01' if v else b'\x00'
+    def bool(self, value: bool) -> Packet:
+        self.data += b'\x01' if value else b'\x00'
         return self
 
-    def short(self, v: int) -> Packet:
-        self.data += struct.pack('>h' if v < 0 else '>H', v)
+    def short(self, value: int) -> Packet:
+        self.data += struct.pack('>h' if value < 0 else '>H', value)
         return self
 
-    def int(self, v: int) -> Packet:
-        self.data += struct.pack('>i', v)
+    def int(self, value: int) -> Packet:
+        self.data += struct.pack('>i', value)
         return self
 
-    def varint(self, v: int) -> Packet:
-        self.data += encode_varint(int(v))
+    def varint(self, value: int) -> Packet:
+        self.data += encode_varint(int(value))
         return self
 
-    def utf(self, s: str) -> Packet:
-        encoded = s.encode('utf8')
+    def utf(self, text: str) -> Packet:
+        encoded = text.encode('utf8')
         self.data += struct.pack('>H', len(encoded)) + encoded
         return self
 
@@ -101,16 +106,13 @@ class Packet:
 
 def legacy_packet(code: tuple, *fields) -> Packet:
     """Old text protocol (client: LegacyPacketHandler): packet 1,1 with a UTF string of \\x01-separated fields."""
-    return Packet(Outgoing.LEGACY).utf('\x01'.join([chr(code[0]) + chr(code[1])] + [str(f) for f in fields]))
+    return Packet(Outgoing.LEGACY).utf('\x01'.join([chr(code[0]) + chr(code[1])] + [str(field) for field in fields]))
 
 
 def frame(packet: Packet) -> bytes:
     """Server -> client: varint length, packet."""
     data = bytes(packet)
     return encode_varint(len(data)) + data
-
-
-MAX_FRAME = 1 << 20
 
 
 async def read_frame(reader: asyncio.StreamReader) -> bytes:
@@ -120,9 +122,9 @@ async def read_frame(reader: asyncio.StreamReader) -> bytes:
         byte = (await reader.readexactly(1))[0]
         length |= (byte & 0x7F) << shift
         shift += 7
+        if length > MAX_FRAME:
+            raise ConnectionError(f'frame of {length} bytes')
         if not byte & 0x80:
             break
-    if length > MAX_FRAME:
-        raise ConnectionError(f'frame of {length} bytes')
     await reader.readexactly(1)
     return await reader.readexactly(length)

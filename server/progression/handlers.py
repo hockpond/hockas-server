@@ -25,17 +25,18 @@ CHEESE_PER_HOLE = 1
 
 
 def send_skills(player: Player, open_tree: bool) -> None:
-    p = Packet(Outgoing.SKILLS).byte(len(player.skills))
+    packet = Packet(Outgoing.SKILLS).byte(len(player.skills))
     for skill_id, level in player.skills.items():
-        p.byte(skill_id).byte(level)
-    player.send(p.bool(open_tree))
+        packet.byte(skill_id).byte(level)
+    player.send(packet.bool(open_tree))
 
 
 def reward_cheese(player: Player, first: bool) -> None:
     """Account stats, XP and any title the new totals unlock, for a cheese brought to the hole."""
-    cheese, firsts, player.xp = player.world.accounts.add_stats(player.name, CHEESE_PER_HOLE, int(first),
+    firsts_gained = int(first)
+    cheese, firsts, player.xp = player.world.accounts.add_stats(player.name, CHEESE_PER_HOLE, firsts_gained,
                                                              XP_PER_CHEESE)
-    announce_titles(player, unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - int(first)),
+    announce_titles(player, unlocked_titles(cheese - CHEESE_PER_HOLE, firsts - firsts_gained),
                     unlocked_titles(cheese, firsts))
     send_level(player, XP_PER_CHEESE)
 
@@ -56,34 +57,36 @@ def send_profile(player: Player, name: str) -> None:
     if not account:
         return
     online = player.world.find_player(account.name)
-    titles = account_titles(account, online.roles if online else account.roles)
-    look = online.inventory.look_string() if online else account.items.get('look', '1;0')
-    badges = online.inventory.badges(player.world.catalog.fur_badges) if online else account.items.get('badges', [])
-    banner = online.inventory.banner if online else account.items.get('banner', 0)
-    gender = online.gender if online else account.gender
-    role = profile_role(online.roles if online else account.roles)
+    if online:
+        roles, gender, soulmate = online.roles, online.gender, online.soulmate
+        look, banner = online.inventory.look_string(), online.inventory.banner
+        badges = online.inventory.badges(player.world.catalog.fur_badges)
+    else:
+        roles, gender, soulmate = account.roles, account.gender, player.world.accounts.soulmate(account.name) or ''
+        look, banner = account.items.get('look', '1;0'), account.items.get('banner', 0)
+        badges = account.items.get('badges', [])
+    titles = account_titles(account, roles)
     shown_title = account.title if account.title in titles else STARTING_TITLE
-    soulmate = online.soulmate if online else player.world.accounts.soulmate(account.name) or ''
-    found = player.world.tribes.membership(account.name)
-    p = Packet(Outgoing.PROFILE).utf(account.full_name).int(0).int(account.created).byte(role).byte(gender)
-    p.utf(found[0].name if found else '')
-    p.utf(soulmate)
+    membership = player.world.tribes.membership(account.name)
+    packet = Packet(Outgoing.PROFILE).utf(account.full_name).int(0).int(account.created).byte(profile_role(roles))
+    packet.byte(gender).utf(membership.tribe.name if membership else '').utf(soulmate)
     bootcamp = account.stats.get('bootcamp', 0)
-    for stat in (0, 0, account.firsts, account.cheese, 0, bootcamp, 0, 0, 0, 0):  # ProfileWindow.showPlayerProfile order
-        p.int(stat)
-    p.short(shown_title).short(len(titles))
+    # ProfileWindow.showPlayerProfile order
+    for stat in (0, 0, account.firsts, account.cheese, 0, bootcamp, 0, 0, 0, 0):
+        packet.int(stat)
+    packet.short(shown_title).short(len(titles))
     for title, stars in titles.items():
-        p.short(title).byte(stars)
-    p.utf(look).short(level_of(account.xp))
+        packet.short(title).byte(stars)
+    packet.utf(look).short(level_of(account.xp))
     badges = sorted(set(badges) | set(stat_badges(account.stats)) | set(account.rewards.get('badges', [])))
-    p.short(len(badges) * 2)
+    packet.short(len(badges) * 2)
     for badge in badges:
-        p.short(badge).short(1)
-    p.byte(len(MODE_STATS))
+        packet.short(badge).short(1)
+    packet.byte(len(MODE_STATS))
     for stat in MODE_STATS:
-        p.byte(stat.stat_id).int(account.stats.get(stat.column, 0)).int(stat.goal).short(stat.badge)
-    p.byte(0).byte(0)
-    player.send(p.bool(banner != 0).int(0).short(banner))
+        packet.byte(stat.stat_id).int(account.stats.get(stat.column, 0)).int(stat.goal).short(stat.badge)
+    packet.byte(0).byte(0)
+    player.send(packet.bool(banner != 0).int(0).short(banner))
 
 
 @handles(Incoming.UPGRADE_SKILL)

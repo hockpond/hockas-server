@@ -23,6 +23,10 @@ class Effects:
     link: Optional[str] = None
 
 
+def effects_key(player: Player) -> str:
+    return player.name.lower()
+
+
 class FunCorp:
     def __init__(self, room: Room):
         self.room = room
@@ -30,37 +34,41 @@ class FunCorp:
         self.effects: Dict[str, Effects] = {}
 
     def of(self, player: Player) -> Effects:
-        return self.effects.setdefault(player.name.lower(), Effects())
+        return self.effects.setdefault(effects_key(player), Effects())
 
     def get(self, player: Player) -> Optional[Effects]:
-        return self.effects.get(player.name.lower())
+        return self.effects.get(effects_key(player))
 
     def clear(self) -> None:
         self.effects.clear()
 
+    def unlink(self, player: Player) -> None:
+        effects = self.of(player)
+        partner = self.effects.get(effects.link or '')
+        if partner:
+            partner.link = None
+        effects.link = None
+
     def forget(self, player: Player) -> None:
-        effects = self.effects.pop(player.name.lower(), None)
-        if effects and effects.link:
-            partner = self.effects.get(effects.link)
-            if partner:
-                partner.link = None
+        key = effects_key(player)
+        self.effects.pop(key, None)
         for other in self.effects.values():
-            if other.link == player.name.lower():
+            if other.link == key:
                 other.link = None
 
     def apply(self, target: Optional[Player] = None) -> None:
         send = target.send if target else self.room.broadcast
-        by_name = {p.name.lower(): p for p in self.room.players}
-        for name, effects in self.effects.items():
-            player = by_name.get(name)
+        players_by_key = {effects_key(member): member for member in self.room.players}
+        for key, effects in self.effects.items():
+            player = players_by_key.get(key)
             if not player:
                 continue
             if effects.size != 1:
                 send(size_packet(player, effects.size))
             if effects.name_color is not None:
                 send(name_color_packet(player, effects.name_color))
-            partner = by_name.get(effects.link or '')
-            if partner and name < effects.link:
+            partner = players_by_key.get(effects.link or '')
+            if partner and key < effects_key(partner):
                 send(link_packet(player, partner))
             if target is None or target is player:
                 if effects.meep:

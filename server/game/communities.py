@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import NamedTuple, Optional, Tuple
+from typing import Dict, NamedTuple, Optional, Tuple
 
 
 class Language(NamedTuple):
@@ -44,11 +44,10 @@ LANGUAGES = (
     Language('cn', 'cn', '中文', 'CN'),
 )
 DEFAULT = LANGUAGES[0]
-BY_CODE = {language.code: language for language in LANGUAGES}
-BY_COMMUNITY = {}
-for _language in LANGUAGES:
-    BY_COMMUNITY.setdefault(_language.community, _language)
-ALIASES = {'pt-br': 'br', 'zh-cn': 'cn', 'zh': 'cn', 'jp': 'ja', 'ph': 'tl', 'ee': 'et', 'nb': 'no', 'nn': 'no', 'vk': 'no'}
+BY_CODE: Dict[str, Language] = {language.code: language for language in LANGUAGES}
+BY_COMMUNITY: Dict[str, Language] = {language.community: language for language in reversed(LANGUAGES)}
+ALIASES = {'pt-br': 'br', 'zh-cn': 'cn', 'zh': 'cn', 'jp': 'ja', 'ph': 'tl', 'ee': 'et',
+           'nb': 'no', 'nn': 'no', 'vk': 'no'}
 COMMUNITY_ROOM = re.compile(r'([a-z]{2})-(.+)', re.I)
 
 
@@ -65,12 +64,14 @@ def flag(community: str) -> str:
 def room_key(name: str, community: str) -> str:
     if name.startswith('*'):
         return name
-    match = COMMUNITY_ROOM.fullmatch(name)
-    if match and match[1].lower() in BY_COMMUNITY:
-        return f'{match[1].lower()}-{match[2]}'
-    return f'{community}-{name}'
+    typed_community, short_name = split_room(name)
+    return f'{typed_community or community}-{short_name}'
 
 
 def split_room(key: str) -> Tuple[Optional[str], str]:
-    match = None if key.startswith('*') else COMMUNITY_ROOM.fullmatch(key)
-    return (match[1].lower(), match[2]) if match and match[1].lower() in BY_COMMUNITY else (None, key)
+    if key.startswith('*'):
+        return None, key
+    match = COMMUNITY_ROOM.fullmatch(key)
+    if not match or match[1].lower() not in BY_COMMUNITY:
+        return None, key
+    return match[1].lower(), match[2]

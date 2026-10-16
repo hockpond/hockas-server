@@ -20,34 +20,39 @@ def send_level(player: Player, gained: int = 0) -> None:
         player.send(Packet(Outgoing.XP_GAIN).int(gained))
 
 
+def announce(player: Player, packet: Packet) -> None:
+    if player.room:
+        player.room.broadcast(packet)
+    else:
+        player.send(packet)
+
+
 def announce_titles(player: Player, before: Dict[int, int], after: Dict[int, int]) -> None:
     for title, stars in after.items():
         if before.get(title) != stars:
-            packet = legacy_packet(Outgoing.LEGACY_TITLE_UNLOCKED, player.id, title, stars, player.gender)
-            player.room.broadcast(packet) if player.room else player.send(packet)
+            announce(player, legacy_packet(Outgoing.LEGACY_TITLE_UNLOCKED, player.id, title, stars, player.gender))
 
 
 def announce_badge(player: Player, badge: int) -> None:
-    packet = Packet(Outgoing.BADGE_UNLOCKED).int(player.id).short(badge)
-    player.room.broadcast(packet) if player.room else player.send(packet)
+    announce(player, Packet(Outgoing.BADGE_UNLOCKED).int(player.id).short(badge))
 
 
 def gain_xp(player: Player, xp: int) -> None:
     if not player.is_guest:
-        player.xp = player.world.accounts.add_stats(player.name, 0, 0, xp)[2]
+        _, _, player.xp = player.world.accounts.add_stats(player.name, 0, 0, xp)
         send_level(player, xp)
 
 
 def record_stats(player: Player, **deltas: int) -> None:
-    deltas = {column: amount for column, amount in deltas.items() if amount}
-    if player.is_guest or not deltas:
+    changes = {column: amount for column, amount in deltas.items() if amount}
+    if player.is_guest or not changes:
         return
-    after = player.world.accounts.add_mode_stats(player.name, deltas)
-    before = {column: value - deltas.get(column, 0) for column, value in after.items()}
+    after = player.world.accounts.add_mode_stats(player.name, changes)
+    before = {column: value - changes.get(column, 0) for column, value in after.items()}
     for stat in MODE_STATS:
         if before[stat.column] < stat.goal <= after[stat.column]:
             announce_badge(player, stat.badge)
-    if 'bootcamp' in deltas:
+    if 'bootcamp' in changes:
         announce_titles(player, unlocked_titles(0, 0, bootcamp=before['bootcamp']),
                         unlocked_titles(0, 0, bootcamp=after['bootcamp']))
 

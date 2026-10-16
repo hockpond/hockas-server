@@ -19,13 +19,15 @@ from server.tribes.store import Tribes
 if TYPE_CHECKING:
     from server.game.player import Player
 
+CONCURRENT_PASSWORD_CHECKS = 2
+
 
 class World:
     def __init__(self, accounts: Accounts, catalog: Catalog, maps: Optional[Maps] = None,
                  throttle: Optional[Throttle] = None):
         self.accounts, self.catalog = accounts, catalog
         self.throttle = throttle or Throttle()
-        self.password_checks = asyncio.Semaphore(2)
+        self.password_checks = asyncio.Semaphore(CONCURRENT_PASSWORD_CHECKS)
         self.maps = maps or Maps()
         self.fashion = Fashion(accounts.path)
         self.gift_codes = GiftCodes(accounts.path)
@@ -54,8 +56,8 @@ class World:
         return self.find_player(name) is not None
 
     def find_player(self, name: str) -> Optional[Player]:
-        name = name_key(name)
-        return next((player for player in self.players() if name_key(player.name) == name), None)
+        key = name_key(name)
+        return next((player for player in self.players() if name_key(player.name) == key), None)
 
     def room(self, name: str) -> Room:
         if name not in self.rooms:

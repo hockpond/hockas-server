@@ -24,8 +24,8 @@ def friend_record(packet: Packet, world: World, owner: str, info: Optional[Conta
         return packet.int(0).utf('').byte(0).int(0).byte(0).byte(0).int(OFFLINE).utf('').int(0)
     mutual = (world.accounts.has_contact(FRIENDS, info.name, owner)
               or name_key(world.accounts.soulmate(owner) or '') == name_key(info.name))
-    online = world.find_player(info.name) if mutual else None
-    online = online if online and online.tribulle_online else None
+    friend = world.find_player(info.name) if mutual else None
+    online = friend if friend and friend.tribulle_online else None
     packet.int(info.id).utf(info.name).byte(online.gender if online else info.gender).int(0).byte(mutual)
     if online:
         packet.byte(1).int(TRANSFORMICE).utf(location(online))
@@ -35,9 +35,10 @@ def friend_record(packet: Packet, world: World, owner: str, info: Optional[Conta
 
 
 def friends_of(player: Player) -> List[ContactInfo]:
+    if not is_registered(player):
+        return []
     accounts = player.world.accounts
-    return [accounts.contact_info(name) for name in accounts.contacts(FRIENDS, player.name)] \
-        if is_registered(player) else []
+    return [accounts.contact_info(name) for name in accounts.contacts(FRIENDS, player.name)]
 
 
 def soulmate_info(player: Player) -> Optional[ContactInfo]:
@@ -98,24 +99,38 @@ def open_friend_list(player: Player, sequence: int) -> None:
     player.send(friend_list(tribulle(Tribulle.FRIEND_LIST), player))
 
 
+def new_contact_outcome(player: Player, kind: str, info: Optional[ContactInfo]) -> int:
+    accounts = player.world.accounts
+    if not info:
+        return Tribulle.UNKNOWN_PLAYER
+    if not is_registered(player) or name_key(info.name) == name_key(player.name):
+        return Tribulle.IMPOSSIBLE
+    if accounts.has_contact(kind, player.name, info.name):
+        return Tribulle.IMPOSSIBLE
+    if len(accounts.contacts(kind, player.name)) >= MAX_CONTACTS:
+        return Tribulle.LIMIT_REACHED
+    return Tribulle.SUCCESS
+
+
+def update_row_for_friend(player: Player, friend_name: str) -> None:
+    accounts = player.world.accounts
+    friend = player.world.find_player(friend_name)
+    if friend and accounts.has_contact(FRIENDS, friend_name, player.name):
+        me = accounts.contact_info(player.name)
+        friend.send(friend_record(tribulle(Tribulle.FRIEND_UPDATED), player.world, friend.name, me))
+
+
 def add_friend(player: Player, sequence: int, name: str) -> None:
     accounts = player.world.accounts
     info = accounts.contact_info(name)
-    outcome = (Tribulle.UNKNOWN_PLAYER if not info else
-               Tribulle.IMPOSSIBLE if not is_registered(player) or name_key(info.name) == name_key(player.name)
-               or accounts.has_contact(FRIENDS, player.name, info.name) else
-               Tribulle.LIMIT_REACHED if len(accounts.contacts(FRIENDS, player.name)) >= MAX_CONTACTS else
-               Tribulle.SUCCESS)
+    outcome = new_contact_outcome(player, FRIENDS, info)
     result(player, Tribulle.ADD_FRIEND_RESULT, sequence, outcome)
     if outcome != Tribulle.SUCCESS:
         return
     accounts.add_contact(FRIENDS, player.name, info.name)
     accounts.remove_contact(IGNORES, player.name, info.name)
     player.send(friend_record(tribulle(Tribulle.FRIEND_ADDED), player.world, player.name, info))
-    friend = player.world.find_player(info.name)
-    if friend and accounts.has_contact(FRIENDS, info.name, player.name):
-        me = accounts.contact_info(player.name)
-        friend.send(friend_record(tribulle(Tribulle.FRIEND_UPDATED), player.world, friend.name, me))
+    update_row_for_friend(player, info.name)
 
 
 def remove_friend(player: Player, sequence: int, name: str) -> None:
@@ -125,25 +140,23 @@ def remove_friend(player: Player, sequence: int, name: str) -> None:
         return result(player, Tribulle.REMOVE_FRIEND_RESULT, sequence, Tribulle.IMPOSSIBLE)
     result(player, Tribulle.REMOVE_FRIEND_RESULT, sequence)
     player.send(tribulle(Tribulle.FRIEND_REMOVED).int(info.id))
-    friend = player.world.find_player(info.name)
-    if friend and accounts.has_contact(FRIENDS, info.name, player.name):
-        me = accounts.contact_info(player.name)
-        friend.send(friend_record(tribulle(Tribulle.FRIEND_UPDATED), player.world, friend.name, me))
+    update_row_for_friend(player, info.name)
 
 
 def propose_marriage(player: Player, sequence: int, name: str) -> None:
+    code = Tribulle.PROPOSE_MARRIAGE_RESULT
+    if not is_registered(player) or player.soulmate or name_key(name) == name_key(player.name):
+        return result(player, code, sequence, Tribulle.IMPOSSIBLE)
     target = player.world.find_player(name)
-    target = target if target and target.tribulle_online else None
-    outcome = (Tribulle.IMPOSSIBLE if not is_registered(player) or player.soulmate
-               or name_key(name) == name_key(player.name) else
-               Tribulle.NOT_CONNECTED if not target else
-               Tribulle.ALREADY_MARRIED if target.soulmate else
-               Tribulle.PROPOSAL_PENDING if name_key(player.name) in player.world.proposals else
-               Tribulle.SUCCESS)
-    result(player, Tribulle.PROPOSE_MARRIAGE_RESULT, sequence, outcome)
-    if outcome == Tribulle.SUCCESS:
-        player.world.proposals[name_key(player.name)] = name_key(target.name)
-        target.send(tribulle(Tribulle.MARRIAGE_PROPOSED).utf(player.name))
+    if not target or not target.tribulle_online:
+        return result(player, code, sequence, Tribulle.NOT_CONNECTED)
+    if target.soulmate:
+        return result(player, code, sequence, Tribulle.ALREADY_MARRIED)
+    if name_key(player.name) in player.world.proposals:
+        return result(player, code, sequence, Tribulle.PROPOSAL_PENDING)
+    result(player, code, sequence)
+    player.world.proposals[name_key(player.name)] = name_key(target.name)
+    target.send(tribulle(Tribulle.MARRIAGE_PROPOSED).utf(player.name))
 
 
 def answer_marriage(player: Player, sequence: int, name: str, accepted: int) -> None:
@@ -188,11 +201,7 @@ def divorce(player: Player, sequence: int) -> None:
 def add_ignore(player: Player, sequence: int, name: str) -> None:
     accounts = player.world.accounts
     info = accounts.contact_info(name)
-    outcome = (Tribulle.UNKNOWN_PLAYER if not info else
-               Tribulle.IMPOSSIBLE if not is_registered(player) or name_key(info.name) == name_key(player.name)
-               or accounts.has_contact(IGNORES, player.name, info.name) else
-               Tribulle.LIMIT_REACHED if len(accounts.contacts(IGNORES, player.name)) >= MAX_CONTACTS else
-               Tribulle.SUCCESS)
+    outcome = new_contact_outcome(player, IGNORES, info)
     if outcome == Tribulle.SUCCESS:
         accounts.add_contact(IGNORES, player.name, info.name)
     result(player, Tribulle.ADD_IGNORE_RESULT, sequence, outcome)
@@ -209,16 +218,16 @@ def send_ignore_list(player: Player, sequence: int) -> None:
 
 
 REQUESTS = {
-    Tribulle.CHANGE_GENDER: lambda p, r: change_gender(p, r.int(), r.byte()),
-    Tribulle.CHANGE_AVATAR: lambda p, r: change_avatar(p, r.int(), r.int()),
-    Tribulle.OPEN_FRIEND_LIST: lambda p, r: open_friend_list(p, r.int()),
-    Tribulle.CLOSE_FRIEND_LIST: lambda p, r: result(p, Tribulle.CLOSE_FRIEND_LIST_RESULT, r.int()),
-    Tribulle.ADD_FRIEND: lambda p, r: add_friend(p, r.int(), r.utf()),
-    Tribulle.REMOVE_FRIEND: lambda p, r: remove_friend(p, r.int(), r.utf()),
-    Tribulle.PROPOSE_MARRIAGE: lambda p, r: propose_marriage(p, r.int(), r.utf()),
-    Tribulle.ANSWER_MARRIAGE: lambda p, r: answer_marriage(p, r.int(), r.utf(), r.byte()),
-    Tribulle.REQUEST_DIVORCE: lambda p, r: divorce(p, r.int()),
-    Tribulle.ADD_IGNORE: lambda p, r: add_ignore(p, r.int(), r.utf()),
-    Tribulle.REMOVE_IGNORE: lambda p, r: remove_ignore(p, r.int(), r.utf()),
-    Tribulle.REQUEST_IGNORE_LIST: lambda p, r: send_ignore_list(p, r.int()),
+    Tribulle.CHANGE_GENDER: lambda player, packet: change_gender(player, packet.int(), packet.byte()),
+    Tribulle.CHANGE_AVATAR: lambda player, packet: change_avatar(player, packet.int(), packet.int()),
+    Tribulle.OPEN_FRIEND_LIST: lambda player, packet: open_friend_list(player, packet.int()),
+    Tribulle.CLOSE_FRIEND_LIST: lambda player, packet: result(player, Tribulle.CLOSE_FRIEND_LIST_RESULT, packet.int()),
+    Tribulle.ADD_FRIEND: lambda player, packet: add_friend(player, packet.int(), packet.utf()),
+    Tribulle.REMOVE_FRIEND: lambda player, packet: remove_friend(player, packet.int(), packet.utf()),
+    Tribulle.PROPOSE_MARRIAGE: lambda player, packet: propose_marriage(player, packet.int(), packet.utf()),
+    Tribulle.ANSWER_MARRIAGE: lambda player, packet: answer_marriage(player, packet.int(), packet.utf(), packet.byte()),
+    Tribulle.REQUEST_DIVORCE: lambda player, packet: divorce(player, packet.int()),
+    Tribulle.ADD_IGNORE: lambda player, packet: add_ignore(player, packet.int(), packet.utf()),
+    Tribulle.REMOVE_IGNORE: lambda player, packet: remove_ignore(player, packet.int(), packet.utf()),
+    Tribulle.REQUEST_IGNORE_LIST: lambda player, packet: send_ignore_list(player, packet.int()),
 }

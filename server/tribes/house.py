@@ -36,14 +36,14 @@ def has_house_right(player: Player, right: int) -> bool:
     """Tribe members whose rank has `right`, in their own tribe house."""
     found = membership(player)
     tribe = house_tribe(player.room) if player.room else None
-    return bool(found and tribe and found[0].id == tribe.id and found[1].has(right))
+    return bool(found and tribe and found.tribe.id == tribe.id and found.rank.has(right))
 
 
 def may_enter(player: Player, room_key: str) -> bool:
     if not room_key.startswith(TRIBE_HOUSE_PREFIX):
         return True
     found = membership(player)
-    if found and house_name(found[0]).lower() == room_key.lower():
+    if found and house_name(found.tribe).lower() == room_key.lower():
         return True
     tribe = player.world.tribes.find(room_key[len(TRIBE_HOUSE_PREFIX):])
     return bool(tribe and tribe.id in player.world.house_invites.get(name_key(player.name), set()))
@@ -53,16 +53,16 @@ def may_enter(player: Player, room_key: str) -> bool:
 def on_enter_tribe_house(player: Player, packet: PacketReader) -> None:
     found = membership(player)
     if found:
-        player.join_room(house_name(found[0]))
+        player.join_room(house_name(found.tribe))
 
 
 @handles(Incoming.JOIN_TRIBE_HOUSE_INVITE)
 def on_join_tribe_house_invite(player: Player, packet: PacketReader) -> None:
     inviter = player.world.find_player(packet.utf())
     found = membership(inviter) if inviter else None
-    if not found or found[0].id not in player.world.house_invites.get(name_key(player.name), set()):
+    if not found or found.tribe.id not in player.world.house_invites.get(name_key(player.name), set()):
         return
-    house = player.world.rooms.get(house_name(found[0]))
+    house = player.world.rooms.get(house_name(found.tribe))
     if not house or not house.players:
         return send_translated(player, 'InvTribu_MaisonVide')
     player.join_room(house.name)
@@ -71,13 +71,13 @@ def on_join_tribe_house_invite(player: Player, packet: PacketReader) -> None:
 def house_guest(player: Player, argument: str) -> Optional[Tuple[Tribe, Player]]:
     """The caller's tribe and the online non-member named in `argument`, for /inv and /invkick."""
     found = membership(player)
-    if not found or not found[1].has(Right.LOAD_MAP):
+    if not found or not found.rank.has(Right.LOAD_MAP):
         return None
     target = player.world.find_player(argument)
-    if not target or find_member(player.world, found[0], target.name):
+    if not target or find_member(player.world, found.tribe, target.name):
         send_translated(player, 'Joueur_Existe_Pas', color='R')
         return None
-    return found[0], target
+    return found.tribe, target
 
 
 @command('inv')
@@ -85,12 +85,12 @@ def invite_to_house(player: Player, argument: str) -> None:
     guest = house_guest(player, argument)
     if not guest:
         return
-    house_tribe, target = guest
-    house = player.world.rooms.get(house_name(house_tribe))
+    tribe, target = guest
+    house = player.world.rooms.get(house_name(tribe))
     if not house or not house.players:
         return send_translated(player, 'InvTribu_MaisonVide', color='R')
-    player.world.house_invites.setdefault(name_key(target.name), set()).add(house_tribe.id)
-    target.send(Packet(Outgoing.TRIBE_HOUSE_INVITE).utf(player.name).utf(house_tribe.name))
+    player.world.house_invites.setdefault(name_key(target.name), set()).add(tribe.id)
+    target.send(Packet(Outgoing.TRIBE_HOUSE_INVITE).utf(player.name).utf(tribe.name))
     send_translated(player, 'InvTribu_InvitationEnvoyee', target.name)
 
 
@@ -99,11 +99,11 @@ def kick_from_house(player: Player, argument: str) -> None:
     guest = house_guest(player, argument)
     if not guest:
         return
-    house_tribe, target = guest
-    player.world.house_invites.get(name_key(target.name), set()).discard(house_tribe.id)
+    tribe, target = guest
+    player.world.house_invites.get(name_key(target.name), set()).discard(tribe.id)
     send_translated(player, 'InvTribu_AnnulationEnvoyee', target.name)
     send_translated(target, 'InvTribu_AnnulationRecue', player.name)
-    if target.room and target.room.name == house_name(house_tribe):
+    if target.room and target.room.name == house_name(tribe):
         target.join_room(DEFAULT_ROOM)
 
 

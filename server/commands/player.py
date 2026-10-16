@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, List
 
 from server.accounts.roles import Role
 from server.commands.registry import command
@@ -34,7 +34,7 @@ def title(player: Player, argument: str) -> None:
         choose_title(player, int(argument))
 
 
-def show_item(player: Player, item_id: int) -> None:
+def showcase_item(player: Player, item_id: int) -> None:
     if player.room:
         player.room.broadcast(Packet(Outgoing.SHOWCASE_ITEM).int(player.id).byte(SHOWCASE_CLOTHING).int(item_id))
 
@@ -49,17 +49,17 @@ def redeem_gift_code(player: Player, argument: str) -> None:
         audit('gift_code_refused', account=player.name, code=normalize(argument)[:32], used=bool(code))
         return send_message(player, '<R>Invalid code.' if not code else '<R>This code has already been used.')
     clothing = player.inventory.clothing
-    items = [item_id for item_id in CODE_REWARDS[code.reward] if item_id not in clothing]
-    if not items:
+    new_items = [item_id for item_id in CODE_REWARDS[code.reward] if item_id not in clothing]
+    if not new_items:
         return send_message(player, '<R>You already have every item of this code.')
     if not gift_codes.redeem(code.code, player.name):
         return send_message(player, '<R>This code has already been used.')
-    for item_id in items:
+    for item_id in new_items:
         clothing[item_id] = None
     player.save_inventory()
     loop = asyncio.get_running_loop()
-    for position, item_id in enumerate(items):
-        loop.call_later(position * SHOWCASE_SECONDS, show_item, player, item_id)
+    for position, item_id in enumerate(new_items):
+        loop.call_later(position * SHOWCASE_SECONDS, showcase_item, player, item_id)
     audit('gift_code_redeemed', account=player.name, code=code.code, reward=code.reward)
     send_message(player, f'<J>Code accepted! Your {REWARD_NAMES[code.reward]} items are in the shop.')
 
@@ -89,8 +89,12 @@ def play_time(player: Player, argument: str) -> None:
     send_translated(player, 'TempsDeJeu', days, hours, minutes, seconds)
 
 
+def online_names_with_role(player: Player, role: Role) -> List[str]:
+    return sorted(online.name for online in player.world.players() if role in online.roles)
+
+
 def list_online_staff(player: Player, role: Role, online_key: str, offline_key: str) -> None:
-    names = sorted(p.name for p in player.world.players() if role in p.roles)
+    names = online_names_with_role(player, role)
     if names:
         send_translated(player, online_key)
         send_message(player, '<BV>' + ', '.join(names))

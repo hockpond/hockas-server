@@ -41,17 +41,22 @@ SURVIVOR_DEATH_POINTS = 1
 SURVIVOR_ALIVE_POINTS = 10
 TRIBE_HOUSE_PREFIX = '*\x03'
 RESPAWN_SECONDS = 2
+ROUND_CODES = 128
 
 
 # soulmate maps link mice two by two in player-list order
 def soulmates_first(players: List[Player]) -> List[Player]:
-    by_name = {name_key(p.name): p for p in players}
+    by_name = {name_key(player.name): player for player in players}
     couples: List[Player] = []
-    for p in players:
-        mate = by_name.get(name_key(p.soulmate)) if p.soulmate else None
-        if mate and mate is not p and p not in couples and mate not in couples:
-            couples += [p, mate]
-    return couples + [p for p in players if p not in couples]
+    for player in players:
+        mate = by_name.get(name_key(player.soulmate)) if player.soulmate else None
+        if mate and mate is not player and player not in couples and mate not in couples:
+            couples += [player, mate]
+    return couples + [player for player in players if player not in couples]
+
+
+def player_joined_packet(player: Player) -> Packet:
+    return Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True)
 
 
 class Room:
@@ -134,8 +139,9 @@ class Room:
         return self.banned_until.get(name_key(name), 0) > time.monotonic()
 
     def ban(self, name: str) -> None:
-        self.banned_until[name_key(name)] = time.monotonic() + BAN_SECONDS
-        self.ban_votes.pop(name_key(name), None)
+        key = name_key(name)
+        self.banned_until[key] = time.monotonic() + BAN_SECONDS
+        self.ban_votes.pop(key, None)
 
     def broadcast(self, packet: Packet, except_player: Optional[Player] = None) -> None:
         for player in self.players:
@@ -168,20 +174,23 @@ class Room:
             except asyncio.TimeoutError:
                 pass
 
-    def racing_leader(self) -> Optional[Player]:
-        leader = max(self.players, key=lambda p: p.score, default=None)
+    def shamans(self) -> List[Player]:
+        return [player for player in self.players if player.is_shaman]
+
+    def points_leader(self) -> Optional[Player]:
+        leader = max(self.players, key=lambda player: player.score, default=None)
         return leader if leader and leader.score > 0 else None
 
     def end_round(self) -> None:
         if not self.is_survivor:
             return
-        survivors = [p for p in self.players if p.is_playing and not p.is_shaman]
+        survivors = [player for player in self.players if player.is_playing and not player.is_shaman]
         for player in survivors:
             player.score += SURVIVOR_ALIVE_POINTS
             record_stats(player, survivor_survived=1)
             gain_xp(player, XP_PER_SURVIVAL)
-        if not survivors and any(not p.is_shaman for p in self.players):
-            for shaman in (p for p in self.players if p.is_shaman):
+        if not survivors and any(not player.is_shaman for player in self.players):
+            for shaman in self.shamans():
                 gain_xp(shaman, XP_PER_SURVIVAL)
 
     def end_game_round(self) -> None:
@@ -189,7 +198,7 @@ class Room:
         (a défilante win counts as a first)."""
         self.game_round += 1
         if self.game_round >= RACING_ROUNDS:
-            leader = self.racing_leader()
+            leader = self.points_leader()
             if leader:
                 broadcast_translated(self, 'MeilleurJoueur', leader.name, color='N')
                 if self.is_defilante:
@@ -198,23 +207,24 @@ class Room:
             for player in self.players:
                 player.score = 0
 
-    def hole_points(self, place: int, normal: dict, other: int) -> int:
+    def hole_points(self, place: int, normal_points: Dict[int, int], other_points: int) -> int:
         if self.is_points_game:
             return RACING_POINTS.get(place, RACING_OTHER_POINTS)
-        return normal.get(place, other)
+        return normal_points.get(place, other_points)
 
     def hurry(self) -> None:
         """At most 20 seconds remain once: racing/défilante have fewer than 3 mice playing, a défilante mouse
         reached the hole, or every survivor shaman is dead."""
-        if self.is_points_game:
-            rushed = self.alive_count() < HURRY_BELOW_ALIVE or (self.is_defilante and self.finished_count > 0)
-        elif self.is_survivor:
-            shamans = [p for p in self.players if p.is_shaman]
-            rushed = bool(shamans) and not any(p.is_playing for p in shamans)
-        else:
-            rushed = False
-        if rushed and self.round_ends_at - time.monotonic() > HURRY_SECONDS:
+        if self.should_hurry() and self.round_ends_at - time.monotonic() > HURRY_SECONDS:
             self.set_round_time(HURRY_SECONDS)
+
+    def should_hurry(self) -> bool:
+        if self.is_points_game:
+            return self.alive_count() < HURRY_BELOW_ALIVE or (self.is_defilante and self.finished_count > 0)
+        if self.is_survivor:
+            shamans = self.shamans()
+            return bool(shamans) and not any(shaman.is_playing for shaman in shamans)
+        return False
 
     def record_round_start(self) -> None:
         for player in self.players:
@@ -228,7 +238,7 @@ class Room:
     def record_death(self, player: Player) -> None:
         if self.is_survivor and not player.is_shaman:
             player.score += SURVIVOR_DEATH_POINTS
-            for shaman in (p for p in self.players if p.is_shaman):
+            for shaman in self.shamans():
                 record_stats(shaman, survivor_kills=1)
 
     def record_finish(self, player: Player, place: int) -> None:
@@ -252,7 +262,7 @@ class Room:
             return self.house_map()
         rotation = maps.ROTATIONS[self.mode]
         self.rotation_slot = (self.rotation_slot + 1) % len(rotation)
-        codes = [custom.code for custom in self.world.maps.in_categories(rotation[self.rotation_slot])]
+        codes = [custom_map.code for custom_map in self.world.maps.in_categories(rotation[self.rotation_slot])]
         if len(codes) > 1 and self.map_code in codes:
             codes.remove(self.map_code)
         return random.choice(codes) if codes else random.choice(VANILLA_MAPS)
@@ -265,7 +275,7 @@ class Room:
         count = min(maps.shamans(self.map_category), len(self.players) - 1)
         if count <= 0:
             return
-        ranked = sorted(self.players, key=lambda p: (p is not chosen, -p.score, random.random()))
+        ranked = sorted(self.players, key=lambda player: (player is not chosen, -player.score, random.random()))
         for player in ranked[:count]:
             player.is_shaman = True
 
@@ -277,20 +287,28 @@ class Room:
     def bring_back(self, player: Player, round_code: int) -> None:
         if player.room is self and round_code == self.round_code and not player.is_playing:
             player.is_dead = player.has_finished = player.has_cheese = False
-            self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True))
+            self.broadcast(player_joined_packet(player))
 
     def set_round_time(self, seconds: int) -> None:
         self.round_ends_at = time.monotonic() + seconds
         self.broadcast(Packet(Outgoing.ROUND_TIME).short(seconds))
 
-    def start_round(self, countdown: bool) -> None:
-        self.round_code = (self.round_code + 1) % 128
+    def next_map_code(self) -> int:
         if self.forced_next_map is not None:
-            self.map_code = self.forced_next_map
-        elif self.queued_map is not None:
-            self.map_code = self.queued_map
-        else:
-            self.map_code = self.pick_map()
+            return self.forced_next_map
+        if self.queued_map is not None:
+            return self.queued_map
+        return self.pick_map()
+
+    def take_next_shaman(self) -> Optional[Player]:
+        wanted, self.next_shaman = self.next_shaman, None
+        if not wanted:
+            return None
+        return next((player for player in self.players if name_key(player.name) == name_key(wanted)), None)
+
+    def start_round(self, countdown: bool) -> None:
+        self.round_code = (self.round_code + 1) % ROUND_CODES
+        self.map_code = self.next_map_code()
         self.custom_map = self.world.maps.get(self.map_code)
         if self.is_tribe_house and self.map_code == maps.DEFAULT_TRIBE_HOUSE_MAP and not self.custom_map:
             self.custom_map = maps.default_tribe_house()
@@ -302,9 +320,7 @@ class Room:
         self.round_over.clear()
         for player in self.players:
             player.reset_round_state()
-        chosen = next((p for p in self.players if name_key(p.name) == name_key(self.next_shaman or '')), None)
-        self.next_shaman = None
-        self.pick_shamans(chosen)
+        self.pick_shamans(self.take_next_shaman())
         self.record_round_start()
         if self.sync_player not in self.players:
             self.sync_player = self.players[0] if self.players else None
@@ -330,27 +346,34 @@ class Room:
         self.forced_next_map = map_code
         self.round_over.set()
 
-    def send_round_state(self, player: Player, countdown: bool = False) -> None:
-        seconds_left = 0 if math.isinf(self.round_ends_at) else max(1, int(self.round_ends_at - time.monotonic()))
-        new_map = Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
+    def new_map_packet(self) -> Packet:
+        packet = Packet(Outgoing.NEW_MAP).int(self.map_code).short(len(self.players)).byte(self.round_code)
         if self.custom_map:
             category = RACING if self.custom_map.is_racing else max(self.custom_map.category, 0)
-            new_map.int(len(self.custom_map.compressed)).raw(self.custom_map.compressed)
-            new_map.utf(self.custom_map.author).byte(category)
+            packet.int(len(self.custom_map.compressed)).raw(self.custom_map.compressed)
+            packet.utf(self.custom_map.author).byte(category)
         else:
-            new_map.int(0).utf('').byte(0)  # no XML: vanilla map built into the client
-        player.send(new_map.bool(False).bool(False).bool(False).bool(False).int(0))
+            packet.int(0).utf('').byte(0)  # no XML: vanilla map built into the client
+        return packet.bool(False).bool(False).bool(False).bool(False).int(0)
+
+    def seconds_left(self) -> int:
+        if math.isinf(self.round_ends_at):
+            return 0
+        return max(1, int(self.round_ends_at - time.monotonic()))
+
+    def send_round_state(self, player: Player, countdown: bool = False) -> None:
+        player.send(self.new_map_packet())
         player.send(Packet(Outgoing.PLAYER_LIST).short(len(self.players))
-                    .raw(b''.join(p.player_info() for p in soulmates_first(self.players))))
+                    .raw(b''.join(other.player_info() for other in soulmates_first(self.players))))
         for pet in filter(None, map(pet_packet, self.players)):
             player.send(pet)
-        shaman_ids = [p.id for p in self.players if p.is_shaman] + [0, 0]
+        shaman_ids = [shaman.id for shaman in self.shamans()] + [0, 0]
         player.send(Packet(Outgoing.SHAMAN_INFO).int(shaman_ids[0]).int(shaman_ids[1])
                     .byte(0).byte(0).short(0).short(0).short(0).short(0).bool(False).bool(False))
         if self.is_points_game:
-            leader = self.racing_leader()
+            leader = self.points_leader()
             player.send(Packet(Outgoing.ROUND_COUNTER).byte(self.game_round).int(leader.id if leader else 0))
-        player.send(Packet(Outgoing.ROUND_TIME).short(seconds_left))
+        player.send(Packet(Outgoing.ROUND_TIME).short(self.seconds_left()))
         player.send(Packet(Outgoing.START_ROUND).bool(countdown))
 
     def add_player(self, player: Player) -> None:
@@ -368,8 +391,7 @@ class Room:
                 self.round_task = asyncio.create_task(self.run_rounds())
             return
         self.send_round_state(player)
-        self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True),
-                       except_player=player)
+        self.broadcast(player_joined_packet(player), except_player=player)
         self.broadcast_pet(player)
         self.funcorp.apply(player)
 
@@ -377,7 +399,7 @@ class Room:
         """Recreates the mouse at the spawn point so look and name changes show at once."""
         if player.is_playing:
             self.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_LEFT, player.id))
-            self.broadcast(Packet(Outgoing.PLAYER_JOINED).raw(player.player_info()).bool(False).bool(True))
+            self.broadcast(player_joined_packet(player))
             self.broadcast_pet(player)
 
     def broadcast_pet(self, player: Player) -> None:
@@ -397,12 +419,12 @@ class Room:
         self.end_round_if_everyone_done()
 
     def alive_count(self) -> int:
-        return sum(p.is_playing for p in self.players)
+        return sum(player.is_playing for player in self.players)
 
     def end_round_if_everyone_done(self) -> None:
         """The round ends once no non-shaman mouse is still playing; a lone shaman never blocks it.
         Bootcamp mice respawn, so there only the timer ends the round; a tribe house only changes map on /np."""
         if (self.is_bootcamp or self.is_tribe_house) and self.players:
             return
-        if not any(p.is_playing and not p.is_shaman for p in self.players):
+        if not any(player.is_playing and not player.is_shaman for player in self.players):
             self.round_over.set()

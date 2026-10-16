@@ -3,6 +3,8 @@
 
 Codes go in the server database (--db); they work at once, no restart needed. In game, admins can use /gencode.
 """
+from __future__ import annotations
+
 import argparse
 import os
 import sys

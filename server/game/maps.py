@@ -7,7 +7,7 @@ import sqlite3
 import zlib
 from contextlib import closing
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional
+from typing import Container, Dict, Iterable, List, Optional, Set
 
 from server import DATA_DIR
 
@@ -34,7 +34,11 @@ ROTATIONS = {
 
 
 def shamans(category: int) -> int:
-    return 0 if category in NO_SHAMAN else 2 if category in DUAL_SHAMAN else 1
+    if category in NO_SHAMAN:
+        return 0
+    if category in DUAL_SHAMAN:
+        return 2
+    return 1
 
 
 def round_seconds(category: int) -> int:
@@ -65,8 +69,8 @@ class CustomMap:
 
 @functools.lru_cache(maxsize=None)
 def default_tribe_house() -> CustomMap:
-    with open(DEFAULT_TRIBE_HOUSE_XML, encoding='utf-8') as f:
-        return CustomMap(0, f.read().strip(), '', TRIBE_HOUSE)
+    with open(DEFAULT_TRIBE_HOUSE_XML, encoding='utf-8') as xml_file:
+        return CustomMap(DEFAULT_TRIBE_HOUSE_MAP, xml_file.read().strip(), '', TRIBE_HOUSE)
 
 
 class Maps:
@@ -83,10 +87,10 @@ class Maps:
         return self.by_code.get(code)
 
     def racing(self) -> List[CustomMap]:
-        return [custom for custom in self.by_code.values() if custom.is_racing]
+        return [custom_map for custom_map in self.by_code.values() if custom_map.is_racing]
 
-    def in_categories(self, categories) -> List[CustomMap]:
-        return [custom for custom in self.by_code.values() if custom.category in categories]
+    def in_categories(self, categories: Container[int]) -> List[CustomMap]:
+        return [custom_map for custom_map in self.by_code.values() if custom_map.category in categories]
 
 
 def connect(db_path: str) -> sqlite3.Connection:
@@ -97,10 +101,17 @@ def connect(db_path: str) -> sqlite3.Connection:
 
 
 def save_maps(db_path: str, maps: Iterable[CustomMap], keep_author: bool = True) -> List[int]:
-    update = 'xml = excluded.xml, category = excluded.category' + ('' if keep_author else ', author = excluded.author')
+    updated_columns = 'xml = excluded.xml, category = excluded.category'
+    if not keep_author:
+        updated_columns += ', author = excluded.author'
     with closing(connect(db_path)) as conn, conn:
-        known = {code for (code,) in conn.execute('SELECT code FROM maps')}
+        known_codes = stored_codes(conn)
         conn.executemany('INSERT INTO maps (code, xml, author, category) VALUES (?, ?, ?, ?) ON CONFLICT (code)'
-                         ' DO UPDATE SET ' + update,
-                         [(m.code, m.xml, m.author, m.category) for m in maps])
-        return sorted({code for (code,) in conn.execute('SELECT code FROM maps')} - known)
+                         ' DO UPDATE SET ' + updated_columns,
+                         [(custom_map.code, custom_map.xml, custom_map.author, custom_map.category)
+                          for custom_map in maps])
+        return sorted(stored_codes(conn) - known_codes)
+
+
+def stored_codes(conn: sqlite3.Connection) -> Set[int]:
+    return {code for (code,) in conn.execute('SELECT code FROM maps')}

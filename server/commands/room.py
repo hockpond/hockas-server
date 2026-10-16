@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Optional
 
 from server.accounts.nicknames import name_key
 from server.commands.registry import MODERATORS, STAFF, command
@@ -16,6 +16,11 @@ from server.tribes.store import Right
 
 if TYPE_CHECKING:
     from server.game.player import Player
+    from server.game.room import Room
+
+
+def player_in_room(room: Room, name: str) -> Optional[Player]:
+    return next((member for member in room.players if name_key(member.name) == name_key(name)), None)
 
 
 @command('mort', 'kill', 'die')
@@ -58,7 +63,7 @@ def choose_shaman(player: Player, argument: str) -> None:
     room = player.room
     if not (room and argument):
         return
-    target = next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
+    target = player_in_room(room, argument)
     if not target:
         return send_message(player, f'<R>{argument} is not in this room.')
     if room.next_shaman == target.name:
@@ -74,8 +79,7 @@ def choose_sync(player: Player, argument: str) -> None:
     room = player.room
     if not room:
         return
-    target = next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
-    room.set_sync(target or room.players[0])
+    room.set_sync(player_in_room(room, argument) or room.players[0])
     send_translated(player, 'NouveauSync')
     send_message(player, '<BV>' + room.sync_player.name)
 
@@ -113,13 +117,10 @@ def map_info(player: Player, argument: str) -> None:
 
 def vote_ban(player: Player, argument: str) -> None:
     room = player.room
-    target = room and next((p for p in room.players if name_key(p.name) == name_key(argument)), None)
+    target = room and player_in_room(room, argument)
     if not target or target is player or player.is_guest:
         return
-    if room.owner_name() == name_key(player.name):
-        votes_needed = 1
-    else:
-        votes_needed = BAN_VOTES
+    votes_needed = 1 if room.owner_name() == name_key(player.name) else BAN_VOTES
     voters = room.ban_votes.setdefault(name_key(target.name), set())
     voters.add(player.name.lower())
     if len(voters) < votes_needed:

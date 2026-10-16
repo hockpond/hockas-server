@@ -21,7 +21,7 @@ from server.social.tribulle import (
 )
 from server.tribes.house import house_name, is_house_map
 from server.tribes.members import find_member, membership, online, online_members, several_chiefs
-from server.tribes.store import History, Member, Rank, Right, Tribe, TribeNameTaken
+from server.tribes.store import History, Member, Membership, Rank, Right, Tribe, TribeNameTaken
 
 if TYPE_CHECKING:
     from server.game.player import Player
@@ -41,7 +41,7 @@ def valid_name(name: str, limit: int) -> bool:
     return 0 < len(name) <= limit and not FORBIDDEN_CHARACTERS.search(name)
 
 
-def info(packet: Packet, found: Optional[Tuple[Tribe, Rank]]) -> Packet:
+def info(packet: Packet, found: Optional[Membership]) -> Packet:
     """Tribe part of the connection info (3) and of the tribe info (89)."""
     if not found:
         return packet.utf('').int(0).utf('').int(0).utf('').int(0)
@@ -61,7 +61,7 @@ def member_row(packet: Packet, world: World, tribe: Tribe, member: Member) -> Pa
 
 
 def tribe_packet(world: World, tribe: Tribe, everyone: bool) -> Packet:
-    members = [m for m in world.tribes.members(tribe.id) if everyone or online(world, m.name)]
+    members = [member for member in world.tribes.members(tribe.id) if everyone or online(world, member.name)]
     packet = tribulle(Tribulle.TRIBE).int(tribe.id).utf(tribe.name).utf(tribe.greeting).int(tribe.house_map)
     packet.short(len(members))
     for member in members:
@@ -91,14 +91,25 @@ def broadcast(world: World, tribe: Tribe, packet: Packet) -> None:
         player.send(packet)
 
 
+def membership_with(player: Player, code: int, sequence: int, right: Optional[Right] = None) -> Optional[Membership]:
+    found = membership(player)
+    if not found:
+        result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
+        return None
+    if right is not None and not found.rank.has(right):
+        result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return None
+    return found
+
+
 def on_connected(player: Player) -> None:
     found = membership(player)
     if not found:
         return
-    for member in online_members(player.world, found[0]):
+    for member in online_members(player.world, found.tribe):
         if member is not player:
             member.send(tribulle(Tribulle.TRIBE_MEMBER_CONNECTED).utf(player.name))
-    refresh(player.world, found[0].id)
+    refresh(player.world, found.tribe.id)
 
 
 def on_disconnected(player: Player) -> None:
@@ -109,18 +120,20 @@ def on_disconnected(player: Player) -> None:
     found = membership(player)
     if not found:
         return
-    broadcast(player.world, found[0], tribulle(Tribulle.TRIBE_MEMBER_DISCONNECTED).utf(player.name))
-    refresh(player.world, found[0].id)
+    broadcast(player.world, found.tribe, tribulle(Tribulle.TRIBE_MEMBER_DISCONNECTED).utf(player.name))
+    refresh(player.world, found.tribe.id)
 
 
 def on_room_changed(player: Player) -> None:
     found = membership(player)
     if not found:
         return
-    tribe = found[0]
+    tribe = found.tribe
     member = find_member(player.world, tribe, player.name)
+    if not member:
+        return
     for other in online_members(player.world, tribe):
-        if member and other.tribe_window is not None:
+        if other.tribe_window is not None:
             other.send(member_row(tribulle(Tribulle.TRIBE_MEMBER_UPDATED), player.world, tribe, member))
 
 
@@ -149,12 +162,10 @@ def create(player: Player, sequence: int, name: str) -> None:
 
 def invite(player: Player, sequence: int, name: str) -> None:
     code = Tribulle.INVITE_TO_TRIBE_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.INVITE)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.has(Right.INVITE):
-        return result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return
+    tribe = found.tribe
     target = online(player.world, name)
     if not target or not is_registered(target):
         return result(player, code, sequence, Tribulle.NOT_CONNECTED)
@@ -200,9 +211,9 @@ def answer_invite(player: Player, sequence: int, inviter_name: str, accepted: in
 
 def leave(player: Player, sequence: int) -> None:
     code = Tribulle.LEAVE_TRIBE_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
+        return
     tribe, rank = found
     if rank.is_chief and not several_chiefs(player.world, tribe):
         return result(player, code, sequence, Tribulle.IMPOSSIBLE)
@@ -218,12 +229,12 @@ def leave(player: Player, sequence: int) -> None:
 
 def kick(player: Player, sequence: int, name: str) -> None:
     code = Tribulle.KICK_TRIBE_MEMBER_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.KICK)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
+        return
     tribe, rank = found
     member = find_member(player.world, tribe, name)
-    if not rank.has(Right.KICK) or (member and tribe.rank(member.rank_id).position >= rank.position):
+    if member and tribe.rank(member.rank_id).position >= rank.position:
         return result(player, code, sequence, Tribulle.NO_RIGHTS)
     if not member:
         return result(player, code, sequence, Tribulle.IMPOSSIBLE)
@@ -241,12 +252,10 @@ def kick(player: Player, sequence: int, name: str) -> None:
 
 def change_greeting(player: Player, sequence: int, greeting: str) -> None:
     code = Tribulle.CHANGE_TRIBE_GREETING_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.GREETING)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.has(Right.GREETING):
-        return result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return
+    tribe = found.tribe
     if len(greeting) > MAX_GREETING:
         return result(player, code, sequence, Tribulle.TOO_LONG)
     player.world.tribes.set_greeting(tribe, greeting)
@@ -258,12 +267,10 @@ def change_greeting(player: Player, sequence: int, greeting: str) -> None:
 
 def change_house_map(player: Player, sequence: int, map_code: int) -> None:
     code = Tribulle.CHANGE_TRIBE_HOUSE_MAP_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.HOUSE_MAP)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.has(Right.HOUSE_MAP):
-        return result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return
+    tribe = found.tribe
     if not is_house_map(player.world, map_code):
         player.send(legacy_packet(Outgoing.LEGACY_TRIBE_HOUSE_MAP_ERROR, MAP_NOT_FOUND))
         return result(player, code, sequence, Tribulle.NO_RIGHTS)  # the client stays silent on 16
@@ -277,11 +284,11 @@ def change_house_map(player: Player, sequence: int, map_code: int) -> None:
 
 
 def open_window(player: Player, sequence: int, everyone: int) -> None:
-    found = membership(player)
+    found = membership_with(player, Tribulle.OPEN_TRIBE_RESULT, sequence)
     if not found:
-        return result(player, Tribulle.OPEN_TRIBE_RESULT, sequence, Tribulle.NOT_IN_TRIBE)
+        return
     player.tribe_window = bool(everyone)
-    player.send(tribe_packet(player.world, found[0], player.tribe_window))
+    player.send(tribe_packet(player.world, found.tribe, player.tribe_window))
     result(player, Tribulle.OPEN_TRIBE_RESULT, sequence)
 
 
@@ -299,9 +306,9 @@ def tell_rank(player: Player, tribe: Tribe, member: Member, rank: Rank) -> None:
 
 def assign_rank(player: Player, sequence: int, name: str, position: int) -> None:
     code = Tribulle.ASSIGN_TRIBE_RANK_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
+        return
     tribe, rank = found
     member = find_member(player.world, tribe, name)
     if not member or not 0 <= position < len(tribe.ranks):
@@ -324,14 +331,10 @@ def rank_to_edit(player: Player, sequence: int, code: int, position: int,
                  fixed_ends: bool = True) -> Optional[Tuple[Tribe, Rank, Rank]]:
     """The caller's tribe, own rank and the rank at `position`, when they may edit it (else answers `code`).
     The new member rank (0) and the chief rank (top) are fixed unless `fixed_ends` is False."""
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.EDIT_RANKS)
     if not found:
-        result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
         return None
     tribe, rank = found
-    if not rank.has(Right.EDIT_RANKS):
-        result(player, code, sequence, Tribulle.NO_RIGHTS)
-        return None
     lowest, highest = (1, tribe.top - 1) if fixed_ends else (0, tribe.top)
     if not lowest <= position <= highest:
         result(player, code, sequence, Tribulle.IMPOSSIBLE)
@@ -353,15 +356,18 @@ def change_right(player: Player, sequence: int, position: int, right: int, remov
         return result(player, code, sequence, Tribulle.NO_RIGHTS)
     rights = target.rights & ~(1 << right) if remove else target.rights | 1 << right
     player.world.tribes.set_rights(target, rights)
-    holders = tuple(m.name for m in player.world.tribes.members(tribe.id) if m.rank_id == target.id)
-    refresh(player.world, tribe.id, holders)
+    refresh(player.world, tribe.id, holders(player.world, tribe, target))
     result(player, code, sequence)
+
+
+def holders(world: World, tribe: Tribe, rank: Rank) -> Tuple[str, ...]:
+    return tuple(member.name for member in world.tribes.members(tribe.id) if member.rank_id == rank.id)
 
 
 def check_rank_name(tribe: Tribe, name: str, renamed: Optional[Rank] = None) -> int:
     if not valid_name(name, MAX_RANK_NAME):
         return Tribulle.INVALID_NAME
-    if any(r.name.lower() == name.lower() and r is not renamed for r in tribe.ranks):
+    if any(rank.name.lower() == name.lower() and rank is not renamed for rank in tribe.ranks):
         return Tribulle.NAME_TAKEN
     return Tribulle.SUCCESS
 
@@ -377,25 +383,22 @@ def rename_rank(player: Player, sequence: int, position: int, name: str) -> None
     if outcome != Tribulle.SUCCESS:
         return result(player, code, sequence, outcome)
     player.world.tribes.rename_rank(target, name)
-    holders = tuple(m.name for m in player.world.tribes.members(tribe.id) if m.rank_id == target.id)
-    refresh(player.world, tribe.id, holders)
+    refresh(player.world, tribe.id, holders(player.world, tribe, target))
     result(player, code, sequence)
 
 
 def add_rank(player: Player, sequence: int, name: str) -> None:
     code = Tribulle.ADD_TRIBE_RANK_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.EDIT_RANKS)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.has(Right.EDIT_RANKS):
-        return result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return
+    tribe = found.tribe
     name = name.strip()
     outcome = check_rank_name(tribe, name)
-    if outcome == Tribulle.SUCCESS and len(tribe.ranks) >= MAX_RANKS:
-        outcome = Tribulle.LIMIT_REACHED
     if outcome != Tribulle.SUCCESS:
         return result(player, code, sequence, outcome)
+    if len(tribe.ranks) >= MAX_RANKS:
+        return result(player, code, sequence, Tribulle.LIMIT_REACHED)
     player.world.tribes.add_rank(tribe, name)
     refresh(player.world, tribe.id)
     result(player, code, sequence)
@@ -422,18 +425,20 @@ def swap_ranks(player: Player, sequence: int, first: int, second: int) -> None:
     other = rank_to_edit(player, sequence, code, second)
     if not other:
         return
-    player.world.tribes.swap_ranks(found[2], other[2])
-    refresh(player.world, found[0].id)
+    tribe, _, first_rank = found
+    second_rank = other[2]
+    player.world.tribes.swap_ranks(first_rank, second_rank)
+    refresh(player.world, tribe.id)
     result(player, code, sequence)
 
 
 def designate_chief(player: Player, sequence: int, name: str) -> None:
     code = Tribulle.DESIGNATE_TRIBE_CHIEF_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.CHIEF)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.is_chief or several_chiefs(player.world, tribe):
+        return
+    tribe = found.tribe
+    if several_chiefs(player.world, tribe):
         return result(player, code, sequence, Tribulle.NO_RIGHTS)
     member = find_member(player.world, tribe, name)
     me = find_member(player.world, tribe, player.name)
@@ -447,12 +452,10 @@ def designate_chief(player: Player, sequence: int, name: str) -> None:
 
 def dissolve(player: Player, sequence: int) -> None:
     code = Tribulle.DISSOLVE_TRIBE_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence, Right.CHIEF)
     if not found:
-        return result(player, code, sequence, Tribulle.NOT_IN_TRIBE)
-    tribe, rank = found
-    if not rank.is_chief:
-        return result(player, code, sequence, Tribulle.NO_RIGHTS)
+        return
+    tribe = found.tribe
     if several_chiefs(player.world, tribe):
         return result(player, code, sequence, Tribulle.SEVERAL_CHIEFS)
     members = online_members(player.world, tribe)
@@ -469,7 +472,7 @@ def dissolve(player: Player, sequence: int) -> None:
 
 def history(player: Player, sequence: int, start: int, count: int) -> None:
     found = membership(player)
-    entries, total = player.world.tribes.history(found[0], start, count) if found else ([], 0)
+    entries, total = player.world.tribes.history(found.tribe, start, count) if found else ([], 0)
     packet = tribulle(Tribulle.TRIBE_HISTORY_RESULT).int(sequence).short(len(entries))
     for entry in entries:
         packet.int(entry.time // 60).int(entry.kind).utf(entry.payload)
@@ -478,33 +481,39 @@ def history(player: Player, sequence: int, start: int, count: int) -> None:
 
 def message(player: Player, sequence: int, text: str) -> None:
     code = Tribulle.TRIBE_MESSAGE_RESULT
-    found = membership(player)
+    found = membership_with(player, code, sequence)
+    if not found:
+        return
+    if is_muted(player):
+        return result(player, code, sequence, Tribulle.MUTED)
     text = text.strip()
-    outcome = (Tribulle.NOT_IN_TRIBE if not found else Tribulle.MUTED if is_muted(player) else
-               Tribulle.TOO_LONG if len(text) > MAX_MESSAGE else Tribulle.SUCCESS)
-    result(player, code, sequence, outcome)
-    if found and outcome == Tribulle.SUCCESS and text:
-        broadcast(player.world, found[0], tribulle(Tribulle.TRIBE_MESSAGE).utf(player.name).utf(text))
+    if len(text) > MAX_MESSAGE:
+        return result(player, code, sequence, Tribulle.TOO_LONG)
+    result(player, code, sequence)
+    if text:
+        broadcast(player.world, found.tribe, tribulle(Tribulle.TRIBE_MESSAGE).utf(player.name).utf(text))
 
 
 REQUESTS = {
-    Tribulle.CREATE_TRIBE: lambda p, r: create(p, r.int(), r.utf()),
-    Tribulle.INVITE_TO_TRIBE: lambda p, r: invite(p, r.int(), r.utf()),
-    Tribulle.ANSWER_TRIBE_INVITE: lambda p, r: answer_invite(p, r.int(), r.utf(), r.byte()),
-    Tribulle.LEAVE_TRIBE: lambda p, r: leave(p, r.int()),
-    Tribulle.KICK_TRIBE_MEMBER: lambda p, r: kick(p, r.int(), r.utf()),
-    Tribulle.CHANGE_TRIBE_GREETING: lambda p, r: change_greeting(p, r.int(), r.utf()),
-    Tribulle.CHANGE_TRIBE_HOUSE_MAP: lambda p, r: change_house_map(p, r.int(), r.int()),
-    Tribulle.OPEN_TRIBE: lambda p, r: open_window(p, r.int(), r.byte()),
-    Tribulle.CLOSE_TRIBE: lambda p, r: close_window(p, r.int()),
-    Tribulle.ASSIGN_TRIBE_RANK: lambda p, r: assign_rank(p, r.int(), r.utf(), r.byte()),
-    Tribulle.CHANGE_RANK_PERMISSION: lambda p, r: change_right(p, r.int(), r.byte(), r.int(), r.byte()),
-    Tribulle.RENAME_TRIBE_RANK: lambda p, r: rename_rank(p, r.int(), r.byte(), r.utf()),
-    Tribulle.ADD_TRIBE_RANK: lambda p, r: add_rank(p, r.int(), r.utf()),
-    Tribulle.DELETE_TRIBE_RANK: lambda p, r: delete_rank(p, r.int(), r.byte()),
-    Tribulle.SWAP_TRIBE_RANKS: lambda p, r: swap_ranks(p, r.int(), r.byte(), r.byte()),
-    Tribulle.DESIGNATE_TRIBE_CHIEF: lambda p, r: designate_chief(p, r.int(), r.utf()),
-    Tribulle.DISSOLVE_TRIBE: lambda p, r: dissolve(p, r.int()),
-    Tribulle.TRIBE_HISTORY: lambda p, r: history(p, r.int(), r.int(), r.int()),
-    Tribulle.SEND_TRIBE_MESSAGE: lambda p, r: message(p, r.int(), r.utf()),
+    Tribulle.CREATE_TRIBE: lambda player, packet: create(player, packet.int(), packet.utf()),
+    Tribulle.INVITE_TO_TRIBE: lambda player, packet: invite(player, packet.int(), packet.utf()),
+    Tribulle.ANSWER_TRIBE_INVITE:
+        lambda player, packet: answer_invite(player, packet.int(), packet.utf(), packet.byte()),
+    Tribulle.LEAVE_TRIBE: lambda player, packet: leave(player, packet.int()),
+    Tribulle.KICK_TRIBE_MEMBER: lambda player, packet: kick(player, packet.int(), packet.utf()),
+    Tribulle.CHANGE_TRIBE_GREETING: lambda player, packet: change_greeting(player, packet.int(), packet.utf()),
+    Tribulle.CHANGE_TRIBE_HOUSE_MAP: lambda player, packet: change_house_map(player, packet.int(), packet.int()),
+    Tribulle.OPEN_TRIBE: lambda player, packet: open_window(player, packet.int(), packet.byte()),
+    Tribulle.CLOSE_TRIBE: lambda player, packet: close_window(player, packet.int()),
+    Tribulle.ASSIGN_TRIBE_RANK: lambda player, packet: assign_rank(player, packet.int(), packet.utf(), packet.byte()),
+    Tribulle.CHANGE_RANK_PERMISSION:
+        lambda player, packet: change_right(player, packet.int(), packet.byte(), packet.int(), packet.byte()),
+    Tribulle.RENAME_TRIBE_RANK: lambda player, packet: rename_rank(player, packet.int(), packet.byte(), packet.utf()),
+    Tribulle.ADD_TRIBE_RANK: lambda player, packet: add_rank(player, packet.int(), packet.utf()),
+    Tribulle.DELETE_TRIBE_RANK: lambda player, packet: delete_rank(player, packet.int(), packet.byte()),
+    Tribulle.SWAP_TRIBE_RANKS: lambda player, packet: swap_ranks(player, packet.int(), packet.byte(), packet.byte()),
+    Tribulle.DESIGNATE_TRIBE_CHIEF: lambda player, packet: designate_chief(player, packet.int(), packet.utf()),
+    Tribulle.DISSOLVE_TRIBE: lambda player, packet: dissolve(player, packet.int()),
+    Tribulle.TRIBE_HISTORY: lambda player, packet: history(player, packet.int(), packet.int(), packet.int()),
+    Tribulle.SEND_TRIBE_MESSAGE: lambda player, packet: message(player, packet.int(), packet.utf()),
 }

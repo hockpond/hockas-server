@@ -5,7 +5,7 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from server import DATA_DIR
 
@@ -34,20 +34,18 @@ def clothing_id(category: int, index: int) -> int:
 
 CODE_REWARDS = {'japan_expo': (clothing_id(1, 16), clothing_id(3, 32))}
 REWARD_NAMES = {'japan_expo': 'Japan Expo'}
-CODE_ONLY_CLOTHING = frozenset(item_id for items in CODE_REWARDS.values() for item_id in items)
+CODE_ONLY_CLOTHING = frozenset(item_id for reward_items in CODE_REWARDS.values() for item_id in reward_items)
 
 
-def split_clothing_id(item_id: int) -> tuple:
+def split_clothing_id(item_id: int) -> Tuple[int, int]:
     if item_id > 9999:
-        return (item_id - 10000) // 10000, (item_id - 10000) % 10000
-    return item_id // 100, item_id % 100
+        return divmod(item_id - 10000, 10000)
+    return divmod(item_id, 100)
 
 
 def shaman_item_id(base: int, skin: int) -> int:
     """client: ShamanObjectSkins.composeObjectCode"""
-    if skin == 0:
-        return base
-    return base * 10000 + skin + 10000 if skin > 99 else base * 100 + skin
+    return base if skin == 0 else clothing_id(base, skin)
 
 
 @dataclass
@@ -59,17 +57,17 @@ class Catalog:
 
     @classmethod
     def load(cls, data_dir: str = DATA_DIR) -> Catalog:
-        with open(os.path.join(data_dir, 'fur_badges.json')) as f:
-            fur_badges = {int(fur): badge for fur, badge in json.load(f).items()}
+        with open(os.path.join(data_dir, 'fur_badges.json')) as file:
+            fur_badges = {int(fur): badge for fur, badge in json.load(file).items()}
         path = os.path.join(data_dir, 'shop_catalog.json')
         if not os.path.isfile(path):
             log.warning('no %s: shop is empty (run tools/build_shop_catalog.py)', path)
             return cls(fur_badges=fur_badges)
-        with open(path) as f:
-            data = json.load(f)
+        with open(path) as file:
+            data = json.load(file)
         return cls(
-            clothing={clothing_id(c[0], c[1]): CatalogItem(*c) for c in data['clothing']},
-            shaman={shaman_item_id(c[0], c[1]): CatalogItem(*c) for c in data['shaman']},
+            clothing={clothing_id(entry[0], entry[1]): CatalogItem(*entry) for entry in data['clothing']},
+            shaman={shaman_item_id(entry[0], entry[1]): CatalogItem(*entry) for entry in data['shaman']},
             banners=data.get('banners', []),
             fur_badges=fur_badges,
         )

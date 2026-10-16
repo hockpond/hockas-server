@@ -33,7 +33,7 @@ class ServerTLS:
         self.reload()
 
     def _version(self) -> Tuple:
-        return tuple((s.st_mtime_ns, s.st_size) for s in (os.stat(self.cert), os.stat(self.key)))
+        return tuple((stat.st_mtime_ns, stat.st_size) for stat in (os.stat(self.cert), os.stat(self.key)))
 
     def reload(self) -> bool:
         version = self._version()

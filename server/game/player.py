@@ -18,6 +18,7 @@ from server.shop.inventory import DEFAULT_FUR_COLOR, GUEST_CHEESE, GUEST_FRAISE,
 from server.social import handlers as social
 
 if TYPE_CHECKING:
+    from server.funcorp.effects import Effects
     from server.game.room import Room
     from server.game.world import World
 
@@ -28,6 +29,7 @@ GUEST_NAME = GUEST_PREFIX + 'Souris'
 SHAMAN_COLOR = 0x95D9D6
 NO_NAME_COLOR = -1  # 0 would paint the name black
 LOG_BUDGET = 5  # error lines one connection may cause, so a client can't flood the log
+DEBUG_PAYLOAD_BYTES = 48
 
 
 class Player:
@@ -52,7 +54,7 @@ class Player:
         self.trade: Optional[Trade] = None
         self.x = self.y = 0
         self.facing_right = True
-        self.timed: dict = {}
+        self.timed: Dict[str, List[int]] = {}
         self.paint_color: Optional[int] = None
         self.silence = 1
         self.silence_reason = ''
@@ -88,9 +90,12 @@ class Player:
     def is_playing(self) -> bool:
         return not self.is_dead and not self.has_finished
 
+    def funcorp_effects(self) -> Optional[Effects]:
+        return self.room.funcorp.get(self) if self.room else None
+
     @property
     def display_name(self) -> str:
-        effects = self.room.funcorp.get(self) if self.room else None
+        effects = self.funcorp_effects()
         return effects.nickname if effects and effects.nickname else self.name
 
     def reset_round_state(self) -> None:
@@ -124,7 +129,9 @@ class Player:
 
     def player_info(self) -> bytes:
         """One entry of the player list (client: PlayerInfo); field order must match it exactly."""
-        effects = self.room.funcorp.get(self) if self.room else None
+        effects = self.funcorp_effects()
+        fur_color = DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color
+        name_color = NO_NAME_COLOR if not effects or effects.name_color is None else effects.name_color
         return bytes(Packet().utf(self.display_name).int(self.id).bool(self.is_shaman)
                      .byte(int(not self.is_playing)).short(self.score).byte(int(self.has_cheese))
                      .short(self.title)
@@ -133,9 +140,9 @@ class Player:
                      .utf('')                        # avatar
                      .utf(self.look_string())
                      .bool(False)
-                     .int(DEFAULT_FUR_COLOR if not effects or effects.fur_color is None else effects.fur_color)
+                     .int(fur_color)
                      .int(SHAMAN_COLOR)
-                     .int(0).int(NO_NAME_COLOR if not effects or effects.name_color is None else effects.name_color)
+                     .int(0).int(name_color)
                      .raw(b'\x00'))
 
     async def run(self) -> None:
@@ -144,7 +151,8 @@ class Player:
             audit('connection_refused', ip=self.ip)
             self.writer.close()
             return
-        deadline = asyncio.get_running_loop().call_later(throttle.limits.login_deadline, self.close_if_not_logged_in)
+        login_deadline = asyncio.get_running_loop().call_later(throttle.limits.login_deadline,
+                                                               self.close_if_not_logged_in)
         try:
             while True:
                 self.handle(await read_frame(self.reader))
@@ -152,31 +160,34 @@ class Player:
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
         finally:
-            deadline.cancel()
+            login_deadline.cancel()
             throttle.disconnect(self.ip)
-            if self.room:
-                log.info('%s disconnected', self.name)
-            self.writer.close()
-            if not self.is_guest:
-                self.world.accounts.add_playtime(self.name, self.session_seconds())
-            social.on_logout(self)
-            forget(self)
-            if self.room:
-                self.room.remove_player(self)
+            self.on_disconnected()
+
+    def on_disconnected(self) -> None:
+        if self.room:
+            log.info('%s disconnected', self.name)
+        self.writer.close()
+        if not self.is_guest:
+            self.world.accounts.add_playtime(self.name, self.session_seconds())
+        social.on_logout(self)
+        forget(self)
+        if self.room:
+            self.room.remove_player(self)
 
     def close_if_not_logged_in(self) -> None:
         if not self.logged_in:
             self.writer.close()
 
     def handle(self, data: bytes) -> None:
-        code = (data[0], data[1])
+        code, payload = (data[0], data[1]), data[2:]
         if self.logged_in and code not in Incoming.UNLOGGED and log.isEnabledFor(logging.DEBUG):
-            log.debug('<- %s %d,%d %s', self.name, code[0], code[1], data[2:50].hex())
+            log.debug('<- %s %d,%d %s', self.name, code[0], code[1], payload[:DEBUG_PAYLOAD_BYTES].hex())
         route = ROUTES.get(code)
         if not route:
             return
         try:
-            route.handler(self, PacketReader(data[2:]))
+            route.handler(self, PacketReader(payload))
             if route.saves_inventory:
                 self.save_inventory()
         except Exception:

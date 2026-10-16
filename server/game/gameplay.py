@@ -23,6 +23,13 @@ MAX_CHAT_LENGTH = 255
 MAX_ROOM_NAME = 30
 FLAG_EMOTE = 10
 PIXELS_PER_UNIT = 30
+MAX_FINISH_CENTISECONDS = 65535
+
+
+def leave_round(player: Player, room: Room) -> None:
+    room.hurry()
+    room.respawn_later(player)
+    room.end_round_if_everyone_done()
 
 
 def kill(player: Player, room: Room, death_type: int) -> None:
@@ -31,16 +38,15 @@ def kill(player: Player, room: Room, death_type: int) -> None:
     player.is_dead = True
     room.record_death(player)
     room.broadcast(legacy_packet(Outgoing.LEGACY_PLAYER_DIED, player.id, room.alive_count(), player.score, death_type))
-    room.hurry()
-    room.respawn_later(player)
-    room.end_round_if_everyone_done()
+    leave_round(player, room)
 
 
 def track_position(player: Player, movement: PacketReader) -> None:
-    right, left = movement.bool(), movement.bool()
-    player.x, player.y = movement.varint() * PIXELS_PER_UNIT // 100, movement.varint() * PIXELS_PER_UNIT // 100
-    if right != left:
-        player.facing_right = right
+    moving_right, moving_left = movement.bool(), movement.bool()
+    player.x = movement.varint() * PIXELS_PER_UNIT // 100
+    player.y = movement.varint() * PIXELS_PER_UNIT // 100
+    if moving_right != moving_left:
+        player.facing_right = moving_right
 
 
 @handles(Incoming.MOVEMENT)
@@ -73,6 +79,14 @@ def on_got_cheese(player: Player, packet: PacketReader) -> None:
         room.broadcast(Packet(Outgoing.PLAYER_GOT_CHEESE).int(player.id).byte(1))
 
 
+def bank_hole_cheese(player: Player, room: Room, place: int) -> None:
+    player.inventory.cheese += CHEESE_PER_HOLE
+    player.save_inventory()
+    player.send(Packet(Outgoing.CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
+    if not player.is_guest:
+        reward_cheese(player, first=place == 1 and not room.is_defilante)
+
+
 @handles(Incoming.ENTERED_HOLE)
 def on_entered_hole(player: Player, packet: PacketReader) -> None:
     hole_type = packet.byte()
@@ -83,11 +97,7 @@ def on_entered_hole(player: Player, packet: PacketReader) -> None:
     room.finished_count += 1
     place = room.finished_count
     if player.has_cheese and not room.is_tribe_house:  # official: nothing counts in tribe houses
-        player.inventory.cheese += CHEESE_PER_HOLE
-        player.save_inventory()
-        player.send(Packet(Outgoing.CURRENCY_GAIN).byte(0).byte(CHEESE_PER_HOLE))
-        if not player.is_guest:
-            reward_cheese(player, first=place == 1 and not room.is_defilante)
+        bank_hole_cheese(player, room, place)
     points = room.hole_points(place, HOLE_POINTS, OTHER_PLACE_POINTS)
     player.score += points
     if room.is_defilante:
@@ -95,10 +105,8 @@ def on_entered_hole(player: Player, packet: PacketReader) -> None:
     room.record_finish(player, place)
     centiseconds = int((time.monotonic() - room.round_started_at) * 100)
     room.broadcast(Packet(Outgoing.PLAYER_FINISHED).byte(hole_type).int(player.id).short(player.score).byte(place)
-                   .short(min(centiseconds, 65535)))
-    room.hurry()
-    room.respawn_later(player)
-    room.end_round_if_everyone_done()
+                   .short(min(centiseconds, MAX_FINISH_CENTISECONDS)))
+    leave_round(player, room)
 
 
 @handles(Incoming.SHAMAN_SUMMON)
@@ -126,19 +134,19 @@ def on_chat(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.JOIN_ROOM)
 def on_join_room(player: Player, packet: PacketReader) -> None:
     language = communities.find(packet.utf())
-    name, password = packet.utf().strip()[:MAX_ROOM_NAME], packet.utf()
-    if not name:
+    room_name, password = packet.utf().strip()[:MAX_ROOM_NAME], packet.utf()
+    if not room_name:
         return
-    name = communities.room_key(name, language.community if language else player.community)
-    if not may_enter(player, name):
+    room_name = communities.room_key(room_name, language.community if language else player.community)
+    if not may_enter(player, room_name):
         return
-    room = player.world.rooms.get(name)
+    room = player.world.rooms.get(room_name)
     if room and room.is_banned(player.name):
         return
     if room and room.password and password != room.password and room.creator != name_key(player.name):
-        player.send(Packet(Outgoing.ROOM_PASSWORD).utf(name))
+        player.send(Packet(Outgoing.ROOM_PASSWORD).utf(room_name))
         return
-    player.join_room(name)
+    player.join_room(room_name)
 
 
 @handles(Incoming.EMOTE)

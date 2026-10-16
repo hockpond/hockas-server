@@ -16,20 +16,25 @@ SHAMAN_PREFIX = 's'
 LAST_TIMESTAMP = 2 ** 31 - 1  # the client reads times as 32-bit seconds
 
 
+def parse_timestamp(text: str) -> Optional[int]:
+    if text.startswith('+') and text[1:].isdigit():
+        return int(time.time()) + int(text[1:]) * 60
+    for date_format in DATE_FORMATS:
+        try:
+            return int(datetime.strptime(text, date_format).timestamp())
+        except (ValueError, OverflowError, OSError):
+            continue
+    return None
+
+
 def parse_date(text: str) -> Optional[int]:
     text = text.strip()
     if not text:
         return int(time.time())
-    if text.startswith('+') and text[1:].isdigit():
-        timestamp = int(time.time()) + int(text[1:]) * 60
-        return timestamp if timestamp <= LAST_TIMESTAMP else None
-    for date_format in DATE_FORMATS:
-        try:
-            timestamp = int(datetime.strptime(text, date_format).timestamp())
-        except (ValueError, OverflowError, OSError):
-            continue
-        return timestamp if timestamp <= LAST_TIMESTAMP else None
-    return None
+    timestamp = parse_timestamp(text)
+    if timestamp is None or timestamp > LAST_TIMESTAMP:
+        return None
+    return timestamp
 
 
 def show_date(timestamp: int) -> str:
@@ -40,7 +45,9 @@ def status(starts: int, ends: Optional[int] = None, now: Optional[int] = None) -
     now = int(time.time()) if now is None else now
     if now < starts:
         return SCHEDULED
-    return PAST if ends is not None and now >= ends else LIVE
+    if ends is not None and now >= ends:
+        return PAST
+    return LIVE
 
 
 @dataclass
@@ -108,7 +115,7 @@ class Fashion:
         with transaction(self.path) as conn:
             rows = conn.execute('SELECT id, clothing, item_id, starts, ends, percent FROM fashion_sales'
                                 ' ORDER BY starts DESC, id DESC').fetchall()
-        return [Sale(row[0], bool(row[1]), *row[2:]) for row in rows]
+        return [Sale(sale_id, bool(clothing), *rest) for sale_id, clothing, *rest in rows]
 
     def active_sales(self) -> List[Sale]:
         return [sale for sale in self.sales() if sale.status == LIVE]

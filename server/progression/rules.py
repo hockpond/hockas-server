@@ -45,12 +45,12 @@ CHEESE_TITLES = [(5, 5), (20, 6), (100, 7), (200, 8), (300, 35), (400, 36), (500
                  (6000, 78), (7000, 79), (8000, 80), (9001, 81), (10000, 82), (14000, 83), (18000, 84), (22000, 85),
                  (26000, 86), (30000, 87), (34000, 88), (38000, 89), (42000, 90), (46000, 91), (50000, 92),
                  (55000, 234), (60000, 235), (65000, 236), (70000, 237), (75000, 238), (80000, 93)]
-FIRST_TITLES = [(1, 9), (10, 10), (100, 11), (200, 12), (300, 42), (400, 43), (500, 44), (600, 45), (700, 46), (800, 47),
-                (900, 48), (1000, 49), (1100, 50), (1200, 51), (1400, 52), (1600, 53), (1800, 54), (2000, 55),
-                (2200, 56), (2400, 57), (2600, 58), (2800, 59), (3000, 60), (3200, 61), (3400, 62), (3600, 63),
-                (3800, 64), (4000, 65), (4500, 66), (5000, 67), (5500, 68), (6000, 69), (7000, 231), (8000, 232),
-                (9000, 233), (10000, 70), (12000, 224), (14000, 225), (16000, 226), (18000, 227), (20000, 202),
-                (25000, 228), (30000, 229), (35000, 230), (40000, 71)]
+FIRST_TITLES = [(1, 9), (10, 10), (100, 11), (200, 12), (300, 42), (400, 43), (500, 44), (600, 45), (700, 46),
+                (800, 47), (900, 48), (1000, 49), (1100, 50), (1200, 51), (1400, 52), (1600, 53), (1800, 54),
+                (2000, 55), (2200, 56), (2400, 57), (2600, 58), (2800, 59), (3000, 60), (3200, 61), (3400, 62),
+                (3600, 63), (3800, 64), (4000, 65), (4500, 66), (5000, 67), (5500, 68), (6000, 69), (7000, 231),
+                (8000, 232), (9000, 233), (10000, 70), (12000, 224), (14000, 225), (16000, 226), (18000, 227),
+                (20000, 202), (25000, 228), (30000, 229), (35000, 230), (40000, 71)]
 BOOTCAMP_TITLES = [(1, 256), (3, 257), (5, 258), (7, 259), (10, 260), (15, 261), (20, 262), (25, 263), (30, 264),
                    (40, 265), (50, 266), (60, 267), (70, 268), (80, 269), (90, 270), (100, 271), (120, 272), (140, 273),
                    (160, 274), (180, 275), (200, 276), (250, 277), (300, 278), (350, 279), (400, 280), (500, 281),
@@ -83,12 +83,13 @@ def can_upgrade_skill(skills: Dict[int, int], skill_id: int, level: int) -> bool
     if sum(skills.values()) >= skill_points(level):
         return False
     for tree_index, tree in enumerate(SKILL_TREES):
-        for node in tree:
-            if node.skill_id == skill_id:
-                spent_in_tree = sum(skills.get(n.skill_id, 0) for n in tree)
-                return ((tree_index < FIRST_LATE_TREE or level >= LATE_TREES_LEVEL)
-                        and spent_in_tree >= node.points_needed_in_tree
-                        and skills.get(skill_id, 0) < node.max_level)
+        node = next((node for node in tree if node.skill_id == skill_id), None)
+        if node is None:
+            continue
+        tree_unlocked = tree_index < FIRST_LATE_TREE or level >= LATE_TREES_LEVEL
+        spent_in_tree = sum(skills.get(tree_node.skill_id, 0) for tree_node in tree)
+        return (tree_unlocked and spent_in_tree >= node.points_needed_in_tree
+                and skills.get(skill_id, 0) < node.max_level)
     return False
 
 
@@ -117,11 +118,11 @@ def xp_to_next(level: int) -> int:
 
 def level_progress(total_xp: int) -> Tuple[int, int, int]:
     """(level starting at 1, xp inside that level, xp needed for the next level)."""
-    level = 1
-    while total_xp >= xp_to_next(level):
-        total_xp -= xp_to_next(level)
+    level, xp_in_level = 1, total_xp
+    while xp_in_level >= xp_to_next(level):
+        xp_in_level -= xp_to_next(level)
         level += 1
-    return level, total_xp, xp_to_next(level)
+    return level, xp_in_level, xp_to_next(level)
 
 
 def level_of(total_xp: int) -> int:

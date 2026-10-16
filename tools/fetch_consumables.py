@@ -3,6 +3,8 @@
 
 Usage: python tools/fetch_consumables.py
 """
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -22,6 +24,7 @@ SHOP_CATEGORIES = {'head': 0, 'eyes': 1, 'ears': 2, 'mouth': 3, 'neck': 4, 'hair
 EXTRAS = {'costume': ('fur', r'Shop-fur(\d+)', int), 'pet': ('pet', r'Familier (\d+)', int),
           'paintbrush': ('color', r'ColorPalette\|#([0-9A-Fa-f]{6})', lambda v: int(v, 16)),
           'wallpaper': ('wallpaper', r'/wallpaper/(\w+)\.jpg', str)}
+DEFAULT_MAX = 80
 
 
 def wikitext(page: str) -> str:
@@ -41,8 +44,32 @@ def plain(cell: str) -> str:
 
 def rows(table: str):
     for row in re.split(r'\n\|-[^\n]*', table)[1:]:
-        cells = [c for c in (line[1:] for line in row.split('\n') if line.startswith('|')) if not c.startswith('}')]
-        yield [re.sub(r'^[^|\[]*=[^|\[]*\|', '', c).strip() for c in cells]
+        lines = (line[1:] for line in row.split('\n') if line.startswith('|'))
+        cells = [cell for cell in lines if not cell.startswith('}')]
+        yield [re.sub(r'^[^|\[]*=[^|\[]*\|', '', cell).strip() for cell in cells]
+
+
+def table_headers(table: str) -> list:
+    header_block = table.split('\n|-')[0]
+    return [plain(header.split('|')[-1]) for header in re.findall(r'^!(.*)$', header_block, re.M)]
+
+
+def parse_item(cells: list, headers: list, kind: str, category: int) -> dict:
+    texts = [plain(cell) for cell in cells if 'File:' not in cell]
+    name = texts[1] if len(texts) > 1 else ''
+    numbers = [text.replace(',', '') for text in texts[2:] if text.replace(',', '').isdigit()]
+    if 'Tradable' in headers:
+        tradable = '{{yes}}' in cells[headers.index('Tradable')].lower()
+    else:
+        tradable = kind != 'chest' and not UNTRADABLE_NAME.search(name)
+    item = {'id': int(cells[0]), 'name': name, 'kind': kind, 'category': category,
+            'max': int(numbers[0]) if numbers else DEFAULT_MAX, 'tradable': tradable, 'data': {}}
+    if kind in EXTRAS:
+        key, pattern, convert = EXTRAS[kind]
+        found = re.search(pattern, ' '.join(cells))
+        if found:
+            item['data'][key] = convert(found.group(1))
+    return item
 
 
 def parse(text: str) -> list:
@@ -54,25 +81,12 @@ def parse(text: str) -> list:
         if section not in SECTIONS or '{|' not in chunk:
             continue
         kind, category = SECTIONS[section]
-        table = chunk[chunk.index('{|'):chunk.index('|}', chunk.index('{|'))]
-        headers = [plain(h.split('|')[-1]) for h in re.findall(r'^!(.*)$', table.split('\n|-')[0], re.M)]
+        table_start = chunk.index('{|')
+        table = chunk[table_start:chunk.index('|}', table_start)]
+        headers = table_headers(table)
         for cells in rows(table):
-            if not cells or not cells[0].strip().isdigit():
-                continue
-            texts = [plain(c) for c in cells if 'File:' not in c]
-            name = texts[1] if len(texts) > 1 else ''
-            numbers = [t.replace(',', '') for t in texts[2:] if t.replace(',', '').isdigit()]
-            tradable = kind not in ('chest',) and not UNTRADABLE_NAME.search(name)
-            if 'Tradable' in headers:
-                tradable = '{{yes}}' in cells[headers.index('Tradable')].lower()
-            item = {'id': int(cells[0]), 'name': name, 'kind': kind, 'category': category,
-                    'max': int(numbers[0]) if numbers else 80, 'tradable': tradable, 'data': {}}
-            if kind in EXTRAS:
-                key, pattern, convert = EXTRAS[kind]
-                found = re.search(pattern, ' '.join(cells))
-                if found:
-                    item['data'][key] = convert(found.group(1))
-            items.append(item)
+            if cells and cells[0].strip().isdigit():
+                items.append(parse_item(cells, headers, kind, category))
     return sorted({item['id']: item for item in items}.values(), key=lambda item: item['id'])
 
 
@@ -82,11 +96,12 @@ def chest_rewards(text: str) -> dict:
         chest = re.match(r' id="(\d+)"', row)
         if not chest:
             continue
-        clothing = [[SHOP_CATEGORIES[c], int(i)] for c, i in re.findall(r'\{\{Shop clickpic\|(\w+)\|(\d+)', row)
-                    if c in SHOP_CATEGORIES]
-        rewards[int(chest.group(1))] = {'titles': [int(i) for i in re.findall(r'\{\{MouseTitle\|[^|}]*\|(\d+)', row)],
-                                        'badges': [int(i) for i in re.findall(r'\{\{Badge clickpic\|(\d+)', row)],
-                                        'clothing': clothing}
+        clothing = [[SHOP_CATEGORIES[category], int(index)]
+                    for category, index in re.findall(r'\{\{Shop clickpic\|(\w+)\|(\d+)', row)
+                    if category in SHOP_CATEGORIES]
+        titles = [int(title) for title in re.findall(r'\{\{MouseTitle\|[^|}]*\|(\d+)', row)]
+        badges = [int(badge) for badge in re.findall(r'\{\{Badge clickpic\|(\d+)', row)]
+        rewards[int(chest.group(1))] = {'titles': titles, 'badges': badges, 'clothing': clothing}
     return rewards
 
 
@@ -96,9 +111,10 @@ def main() -> None:
     for item in items:
         if item['id'] in rewards:
             item['data']['rewards'] = rewards[item['id']]
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump({'source': 'https://transformice.fandom.com/wiki/Inventory + /wiki/Chest', 'items': items}, f, indent=1)
-        f.write('\n')
+    with open(OUT, 'w', encoding='utf-8', newline='\n') as file:
+        json.dump({'source': 'https://transformice.fandom.com/wiki/Inventory + /wiki/Chest', 'items': items}, file,
+                  indent=1)
+        file.write('\n')
     print(f'{len(items)} consumables -> {OUT}')
 
 

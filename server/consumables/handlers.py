@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import random
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, Optional, Set, Tuple
 
 from server.consumables.items import (
     CAMPFIRE,
@@ -17,6 +17,7 @@ from server.consumables.items import (
     COSTUME_SECONDS,
     EFFECTS,
     EMOTES,
+    FISH,
     FRAISE_COIN,
     GOLDEN_TICKET,
     HOT_AIR_BALLOON,
@@ -52,9 +53,13 @@ THROW_OFFSET_X = 28
 THROW_SPEED_X, THROW_SPEED_Y = 10, -3
 PAINT_INK = 2000
 PAINT_START, PAINT_SEGMENT, PAINT_CLEAR, SHOW_CHEESE, SHOW_PLAYTIME = 1, 2, 3, 4, 5
+SEGMENT_COORDINATES = 4
 SELFIE_EMOTE = 12
 PRESENT_REWARDS = ((CHEESE_COIN, 1, 2), (GOLDEN_TICKET, 1, 1), (SEASHELL, 1, 6))
+USABLE_OUTSIDE_PLAY = ('coin', 'chest', 'wallpaper')
 _object_ids = itertools.count(10_000_000)
+
+ChestReward = Tuple[str, int]
 
 
 @handles(Incoming.OPEN_INVENTORY)
@@ -70,14 +75,19 @@ def on_equip(player: Player, packet: PacketReader) -> None:
 @handles(Incoming.USE_CONSUMABLE)
 def on_use(player: Player, packet: PacketReader) -> None:
     item_id = packet.short()
-    item, room = CATALOG.get(item_id), player.room
-    if not item or not item.usable or not player.consumables.get(item_id) or not room or player.trade:
+    item = CATALOG.get(item_id)
+    if not item or not item.usable or not player.consumables.get(item_id) or not player.room or player.trade:
         return
-    if item.kind not in ('coin', 'chest', 'wallpaper') and not player.is_playing:
+    if item.kind not in USABLE_OUTSIDE_PLAY and not player.is_playing:
         return
-    use = USES.get(item.kind)
-    if use and use(player, item_id) is not False:
+    use_item = USES.get(item.kind)
+    if use_item and use_item(player, item_id) is not False:
         set_quantity(player, item_id, player.consumables.get(item_id, 0) - 1)
+
+
+def give_and_notify(player: Player, item_id: int, amount: int) -> None:
+    give(player, item_id, amount)
+    notify_received(player, item_id, amount)
 
 
 def use_coin(player: Player, item_id: int) -> bool:
@@ -106,14 +116,14 @@ def spawn(player: Player, object_type: int, x: int, y: int, speed_x: int = 0, sp
 def throw(player: Player, item_id: int) -> None:
     object_type, collidable = THROWN_OBJECTS[item_id]
     direction = 1 if player.facing_right else -1
-    if item_id in (TOMBSTONE, 24):
-        x = player.x + (0 if item_id == TOMBSTONE else direction * THROW_OFFSET_X)
-        spawn(player, object_type, x, player.y, collidable=collidable)
-    else:
-        spawn(player, object_type, player.x + direction * THROW_OFFSET_X, player.y, direction * THROW_SPEED_X,
-              THROW_SPEED_Y, collidable)
+    in_front_x = player.x + direction * THROW_OFFSET_X
     if item_id == TOMBSTONE:
+        spawn(player, object_type, player.x, player.y, collidable=collidable)
         kill(player, player.room, 0)
+    elif item_id == FISH:
+        spawn(player, object_type, in_front_x, player.y, collidable=collidable)
+    else:
+        spawn(player, object_type, in_front_x, player.y, direction * THROW_SPEED_X, THROW_SPEED_Y, collidable)
 
 
 def emote(player: Player, emote_id: int) -> None:
@@ -146,29 +156,35 @@ def use_selfie(player: Player, item_id: int) -> None:
     emote(player, SELFIE_EMOTE)
 
 
-def owned_badges(player: Player) -> set:
+def owned_badges(player: Player) -> Set[int]:
     account = player.world.accounts.get(player.name)
     stats = account.stats if account else {}
     rewards = account.rewards.get('badges', []) if account else []
-    return set(player.inventory.badges(player.world.catalog.fur_badges)) | set(stat_badges(stats)) | \
-        set(rewards)
+    fur_badges = player.inventory.badges(player.world.catalog.fur_badges)
+    return set(fur_badges) | set(stat_badges(stats)) | set(rewards)
+
+
+def chest_reward_pool(player: Player, chest_id: int) -> Set[ChestReward]:
+    reward_lists = [CATALOG[chest_id].data.get('rewards', {})]
+    if not any(reward_lists[0].values()):
+        reward_lists = [item.data['rewards'] for item in CATALOG.values() if item.data.get('rewards')]
+    titles = account_titles(player.world.accounts.get(player.name), player.roles)
+    badges = owned_badges(player)
+    pool = set()
+    for rewards in reward_lists:
+        pool |= {('title', title) for title in rewards['titles'] if title not in titles}
+        pool |= {('badge', badge) for badge in rewards['badges'] if badge not in badges}
+        reward_clothing = (clothing_id(category, index) for category, index in rewards['clothing'])
+        pool |= {('clothing', item_id) for item_id in reward_clothing if item_id not in player.inventory.clothing}
+    return pool
 
 
 def use_chest(player: Player, item_id: int) -> bool:
     if player.is_guest:
         return False
-    rewards = [CATALOG[item_id].data.get('rewards', {})]
-    if not any(rewards[0].values()):
-        rewards = [item.data['rewards'] for item in CATALOG.values() if item.data.get('rewards')]
-    titles = account_titles(player.world.accounts.get(player.name), player.roles)
-    badges = owned_badges(player)
-    pool = {('title', t) for r in rewards for t in r['titles'] if t not in titles}
-    pool |= {('badge', b) for r in rewards for b in r['badges'] if b not in badges}
-    pool |= {('clothing', clothing_id(c, i)) for r in rewards for c, i in r['clothing']
-             if clothing_id(c, i) not in player.inventory.clothing}
+    pool = chest_reward_pool(player, item_id)
     if not pool:
-        give(player, GOLDEN_TICKET, CHEST_FALLBACK_TICKETS)
-        notify_received(player, GOLDEN_TICKET, CHEST_FALLBACK_TICKETS)
+        give_and_notify(player, GOLDEN_TICKET, CHEST_FALLBACK_TICKETS)
         return True
     kind, value = random.choice(sorted(pool))
     if kind == 'clothing':
@@ -184,8 +200,26 @@ def use_chest(player: Player, item_id: int) -> bool:
     return True
 
 
+def show_badge_balloon(player: Player) -> bool:
+    badges = sorted(owned_badges(player))
+    if not badges:
+        return False
+    player.room.broadcast(Packet(Outgoing.BADGE_BALLOON).int(player.id).short(random.choice(badges)))
+    return True
+
+
+def show_playtime(player: Player) -> None:
+    hours = (player.playtime + player.session_seconds()) // 3600
+    player.room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_PLAYTIME).int(player.id).short(hours // 24)
+                          .byte(hours % 24))
+
+
+def open_present(player: Player) -> None:
+    reward, low, high = random.choice(PRESENT_REWARDS)
+    give_and_notify(player, reward, random.randint(low, high))
+
+
 def use_misc(player: Player, item_id: int) -> bool:
-    room = player.room
     if item_id in EFFECTS:
         use_effect(player, item_id)
     elif item_id in EMOTES:
@@ -193,20 +227,13 @@ def use_misc(player: Player, item_id: int) -> bool:
     elif item_id == CAMPFIRE:
         spawn(player, CAMPFIRE_OBJECT, player.x, player.y)
     elif item_id == HOT_AIR_BALLOON:
-        badges = sorted(owned_badges(player))
-        if not badges:
-            return False
-        room.broadcast(Packet(Outgoing.BADGE_BALLOON).int(player.id).short(random.choice(badges)))
+        return show_badge_balloon(player)
     elif item_id == CHEESE_COUNTER:
-        room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_CHEESE).int(player.id).int(player.inventory.cheese))
+        player.room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_CHEESE).int(player.id).int(player.inventory.cheese))
     elif item_id == PLAYTIME_COUNTER:
-        hours = (player.playtime + player.session_seconds()) // 3600
-        room.broadcast(Packet(Outgoing.PAINT).byte(SHOW_PLAYTIME).int(player.id).short(hours // 24).byte(hours % 24))
+        show_playtime(player)
     elif item_id == PRESENT:
-        reward, low, high = random.choice(PRESENT_REWARDS)
-        amount = random.randint(low, high)
-        give(player, reward, amount)
-        notify_received(player, reward, amount)
+        open_present(player)
     return True
 
 
@@ -222,32 +249,49 @@ def on_paint(player: Player, packet: PacketReader) -> None:
         return
     if action == PAINT_SEGMENT:
         segment = Packet(Outgoing.PAINT).byte(PAINT_SEGMENT).int(player.id).int(player.paint_color)
-        for _ in range(4):
+        for _ in range(SEGMENT_COORDINATES):
             segment.int(packet.int())
         room.broadcast(segment, except_player=player)
     elif action == PAINT_CLEAR and packet.utf().lower() in (player.name.lower(), player.display_name.lower()):
         room.broadcast(Packet(Outgoing.PAINT).byte(PAINT_CLEAR).utf(player.display_name))
 
 
-@handles(Incoming.SEND_LETTER)
-def on_send_letter(player: Player, packet: PacketReader) -> None:
-    name, paper = packet.utf(), packet.byte()
-    gifts = {}
+def read_gifts(packet: PacketReader) -> Dict[int, int]:
+    gifts: Dict[int, int] = {}
     for _ in range(packet.byte()):
         item_id, amount = packet.int(), packet.short()
         if amount > 0:
             gifts[item_id] = gifts.get(item_id, 0) + amount
-    strokes = packet.rest()
+    return gifts
+
+
+def can_send_gifts(player: Player, letter_id: int, gifts: Dict[int, int]) -> bool:
+    owned = dict(player.consumables)
+    owned[letter_id] -= 1
+    return all(item_id in CATALOG and CATALOG[item_id].tradable and owned.get(item_id, 0) >= amount
+               for item_id, amount in gifts.items())
+
+
+def owned_letter_id(player: Player, paper: int) -> Optional[int]:
     if not 0 <= paper < len(LETTERS) or player.is_guest or not player.consumables.get(LETTERS[paper]):
+        return None
+    return LETTERS[paper]
+
+
+@handles(Incoming.SEND_LETTER)
+def on_send_letter(player: Player, packet: PacketReader) -> None:
+    name, paper = packet.utf(), packet.byte()
+    gifts = read_gifts(packet)
+    strokes = packet.rest()
+    letter_id = owned_letter_id(player, paper)
+    if letter_id is None:
         return
     target = player.world.find_player(name)
     if not target or target.is_guest or target is player:
         return send_translated(player, 'erreur.tribulle2.joueurNonConnecte', name)
-    owned = dict(player.consumables)
-    owned[LETTERS[paper]] -= 1
-    if any(i not in CATALOG or not CATALOG[i].tradable or owned.get(i, 0) < n for i, n in gifts.items()):
+    if not can_send_gifts(player, letter_id, gifts):
         return
-    set_quantity(player, LETTERS[paper], player.consumables[LETTERS[paper]] - 1)
+    set_quantity(player, letter_id, player.consumables[letter_id] - 1)
     letter = Packet(Outgoing.LETTER).utf(player.display_name).utf(player.look_string()).byte(paper).byte(len(gifts))
     for item_id, amount in gifts.items():
         set_quantity(player, item_id, player.consumables[item_id] - amount)

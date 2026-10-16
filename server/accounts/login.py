@@ -6,7 +6,7 @@ import logging
 import re
 import sqlite3
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Set
 
 from server.accounts import captcha
 from server.accounts.nicknames import base_name
@@ -48,39 +48,48 @@ def valid_name(name: str) -> bool:
     return MIN_NAME <= len(name) <= MAX_NAME and NAME_PATTERN.fullmatch(name) is not None
 
 
-def guest_name(requested: str, taken: set) -> str:
+def guest_name(requested: str, taken: Set[str]) -> str:
     """Guests always get the `*` prefix so they can't pose as an account; duplicates get `_2`, `_3`..."""
     base = GUEST_PREFIX + requested.lstrip(GUEST_PREFIX) if requested.strip(GUEST_PREFIX) else GUEST_NAME
-    return next(name for name in [base] + [f'{base}_{i}' for i in range(2, MAX_GUEST_SUFFIX)] if name not in taken)
+    candidates = [base] + [f'{base}_{suffix}' for suffix in range(2, MAX_GUEST_SUFFIX)]
+    return next(name for name in candidates if name not in taken)
 
 
 def send_login_result(player: Player, result: int, info: str = '') -> None:
     player.send(Packet(Outgoing.LOGIN_RESULT).byte(result).utf(info).utf(''))
 
 
-def finish_login(player: Player, name: str, registered: bool, room: str) -> None:
-    player.logged_in = True
-    player.name = name
-    if registered:
-        account = player.world.accounts.get(name)
-        assert account is not None
-        player.name = account.full_name
-        player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
-        player.xp, player.title, player.skills = account.xp, account.title, account.skills
-        player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
-        player.soulmate = player.world.accounts.soulmate(name) or ''
-        player.consumables, player.quickbar, player.timed = account.consumables, account.quickbar, account.timed
-        titles = account_titles(account, player.roles)
-        if player.title not in titles:
-            player.title = STARTING_TITLE
-        player.title_stars = titles[player.title]
-    log.info('   logged in: %s%s', player.name, '' if registered else ' (guest)')
-    player.connected_at = time.monotonic()
+def load_account(player: Player, name: str) -> None:
+    account = player.world.accounts.get(name)
+    assert account is not None
+    player.name = account.full_name
+    player.inventory = Inventory.from_saved(account.shop_cheese, account.shop_fraise, account.items)
+    player.xp, player.title, player.skills = account.xp, account.title, account.skills
+    player.gender, player.roles, player.playtime = account.gender, account.roles, account.playtime
+    player.soulmate = player.world.accounts.soulmate(name) or ''
+    player.consumables, player.quickbar, player.timed = account.consumables, account.quickbar, account.timed
+    titles = account_titles(account, player.roles)
+    if player.title not in titles:
+        player.title = STARTING_TITLE
+    player.title_stars = titles[player.title]
+
+
+def send_login_ok(player: Player, registered: bool) -> None:
     login_ok = Packet(Outgoing.LOGIN_OK).int(player.id).utf(player.name).int(player.playtime).byte(0).int(player.id)
     login_ok.bool(registered).byte(len(player.roles))
     for role in player.roles:
         login_ok.byte(role)
     player.send(login_ok.bool(False).short(0).short(0))
+
+
+def finish_login(player: Player, name: str, registered: bool, room: str) -> None:
+    player.logged_in = True
+    player.name = name
+    if registered:
+        load_account(player, name)
+    log.info('   logged in: %s%s', player.name, '' if registered else ' (guest)')
+    player.connected_at = time.monotonic()
+    send_login_ok(player, registered)
     player.send(Packet(Outgoing.UNLOCKED_EMOJIS).varint(0))
     send_fur_preload(player)
     if registered:
@@ -125,13 +134,13 @@ def on_client_error(player: Player, packet: PacketReader) -> None:
         log.warning('   client error after %d,%d from %s: %s', data[0], data[1], player.name, report)
 
 
-async def hash_in_thread(player: Player, function, *args):
+async def hash_in_thread(player: Player, function: Callable[..., Any], *args: Any) -> Any:
     # PBKDF2 takes ~0.25 s: on the event loop every failed login would freeze all rooms
     async with player.world.password_checks:
         return await asyncio.to_thread(function, *args)
 
 
-def run_password_check(player: Player, check) -> None:
+def run_password_check(player: Player, check: Awaitable[None]) -> None:
     async def run() -> None:
         try:
             await check
@@ -147,16 +156,16 @@ def run_password_check(player: Player, check) -> None:
 def on_login(player: Player, packet: PacketReader) -> None:
     if player.room or player.checking_password:
         return
-    login = packet.block()
-    requested_name = login.utf()
-    login.byte()
-    client_hash = login.utf()
-    login.utf()  # loader url
-    room = login.utf() or DEFAULT_ROOM
+    form = packet.block()
+    requested_name = form.utf()
+    form.byte()
+    client_hash = form.utf()
+    form.utf()  # loader url
+    room = form.utf() or DEFAULT_ROOM
     if not client_hash:
         return finish_login(player, guest_name(requested_name, player.world.online_names()), False, room)
-    throttle, account = player.world.throttle, base_name(requested_name.strip())[:MAX_EMAIL]
-    refusal = throttle.login_refusal(player.ip, account)
+    account = base_name(requested_name.strip())[:MAX_EMAIL]
+    refusal = player.world.throttle.login_refusal(player.ip, account)
     if refusal:
         if not player.refusal_logged:
             player.refusal_logged = True

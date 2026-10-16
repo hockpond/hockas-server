@@ -25,6 +25,6 @@ def random_tag() -> int:
 
 
 def tagged(name: str, roles: Iterable[int], tag: int) -> str:
-    roles = set(roles)
-    tag = next((staff_tag for role, staff_tag in STAFF_TAGS if role in roles), tag)
-    return f'{name}#{tag:04d}'
+    role_set = set(roles)
+    shown_tag = next((staff_tag for role, staff_tag in STAFF_TAGS if role in role_set), tag)
+    return f'{name}#{shown_tag:04d}'

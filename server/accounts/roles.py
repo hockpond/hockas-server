@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from enum import IntEnum
+from typing import Collection
 
 
 class Role(IntEnum):
@@ -14,7 +17,7 @@ class Role(IntEnum):
 PROFILE_COLOR_ORDER = (Role.ADMIN, Role.MODERATOR, Role.MAPCREW, Role.FUNCORP)
 
 
-def profile_role(roles) -> int:
+def profile_role(roles: Collection[int]) -> int:
     return next((role for role in PROFILE_COLOR_ORDER if role in roles), 0)
 
 

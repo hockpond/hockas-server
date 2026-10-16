@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, List, Optional
 from server.accounts.nicknames import name_key
 from server.accounts.roles import Role
 from server.commands.registry import command
-from server.funcorp.effects import link_packet, name_color_packet, size_packet, unlink_packet
+from server.funcorp.effects import Effects, effects_key, link_packet, name_color_packet, size_packet, unlink_packet
 from server.game.messages import broadcast_translated, send_message
 from server.net.dispatch import handles
 from server.net.opcodes import Incoming, Outgoing
@@ -14,6 +14,7 @@ from server.net.protocol import Packet, PacketReader
 
 if TYPE_CHECKING:
     from server.game.player import Player
+    from server.game.room import Room
 
 FUNCORP = (Role.FUNCORP,)
 MIN_SIZE, MAX_SIZE = 0.1, 5.0
@@ -27,8 +28,8 @@ def targets(player: Player, names: List[str]) -> List[Player]:
     if '*' in names:
         return list(player.room.players)
     wanted = {name_key(name) for name in names}
-    found = [p for p in player.room.players if name_key(p.name) in wanted]
-    missing = wanted - {name_key(p.name) for p in found}
+    found = [member for member in player.room.players if name_key(member.name) in wanted]
+    missing = wanted - {name_key(member.name) for member in found}
     if missing:
         send_message(player, '<R>Not in this room: ' + ', '.join(sorted(missing)))
     return found
@@ -43,12 +44,20 @@ def ready(player: Player) -> bool:
     return True
 
 
-def changes_look(effects) -> bool:
-    return bool(effects) and (bool(effects.nickname) or effects.fur_color is not None)
+def ready_with_arguments(player: Player, arguments_ok: bool, usage: str) -> bool:
+    if ready(player) and arguments_ok:
+        return True
+    if player.room:
+        send_message(player, f'<R>{usage}')
+    return False
+
+
+def changes_look(effects: Optional[Effects]) -> bool:
+    return effects is not None and (bool(effects.nickname) or effects.fur_color is not None)
 
 
 def names_of(players: List[Player]) -> str:
-    return ', '.join(f'<V>{p.name}</V>' for p in players)
+    return ', '.join(f'<V>{player.name}</V>' for player in players)
 
 
 def parse_color(text: str) -> Optional[int]:
@@ -59,51 +68,58 @@ def parse_color(text: str) -> Optional[int]:
     return color if 0 <= color <= 0xFFFFFF else None
 
 
+def reset_effects(room: Room) -> None:
+    funcorp = room.funcorp
+    to_respawn = [member for member in room.players if changes_look(funcorp.get(member))]
+    players_by_key = {effects_key(member): member for member in room.players}
+    for key, effects in funcorp.effects.items():
+        target = players_by_key.get(key)
+        if not target:
+            continue
+        if effects.size != 1:
+            room.broadcast(size_packet(target, 1))
+        if effects.link:
+            room.broadcast(unlink_packet(target))
+        if effects.meep:
+            target.send(Packet(Outgoing.MEEP).bool(False))
+        if effects.transformation:
+            target.send(Packet(Outgoing.TRANSFORMATIONS).bool(False))
+        if effects.name_color is not None:
+            room.broadcast(name_color_packet(target, 0))
+    funcorp.clear()
+    for target in to_respawn:
+        room.respawn(target)
+
+
 @command('funcorp', roles=FUNCORP)
-def toggle(player: Player, argument: str) -> None:
+def toggle_funcorp_mode(player: Player, argument: str) -> None:
     room = player.room
     if not room:
         return
     if argument == 'help':
         return send_message(player, HELP)
-    funcorp = room.funcorp
-    funcorp.active = not funcorp.active
-    if funcorp.active:
-        organizers = ', '.join(p.name for p in room.players if p.has_role(*FUNCORP))
+    room.funcorp.active = not room.funcorp.active
+    if room.funcorp.active:
+        organizers = ', '.join(member.name for member in room.players if member.has_role(*FUNCORP))
         broadcast_translated(room, 'FunCorpActiveAvecMembres', organizers)
         return
-    respawn = [p for p in room.players if changes_look(funcorp.get(p))]
-    for name, effects in funcorp.effects.items():
-        target = next((p for p in room.players if p.name.lower() == name), None)
-        if target:
-            if effects.size != 1:
-                room.broadcast(size_packet(target, 1))
-            if effects.link:
-                room.broadcast(unlink_packet(target))
-            if effects.meep:
-                target.send(Packet(Outgoing.MEEP).bool(False))
-            if effects.transformation:
-                target.send(Packet(Outgoing.TRANSFORMATIONS).bool(False))
-            if effects.name_color is not None:
-                room.broadcast(name_color_packet(target, 0))
-    funcorp.clear()
-    for target in respawn:
-        room.respawn(target)
+    reset_effects(room)
     broadcast_translated(room, 'FunCorpDesactive')
 
 
 @command('changesize', roles=FUNCORP)
 def change_size(player: Player, argument: str) -> None:
+    usage = '/changesize <names|*> <size|off>'
     words = argument.split()
-    if not ready(player) or len(words) < 2:
-        return send_message(player, '<R>/changesize <names|*> <size|off>') if player.room else None
+    if not ready_with_arguments(player, len(words) >= 2, usage):
+        return
     if words[-1] == 'off':
         size = 1.0
     else:
         try:
             size = min(MAX_SIZE, max(MIN_SIZE, float(words[-1])))
         except ValueError:
-            return send_message(player, '<R>/changesize <names|*> <size|off>')
+            return send_message(player, f'<R>{usage}')
     chosen = targets(player, words[:-1])
     for target in chosen:
         player.room.funcorp.of(target).size = size
@@ -112,12 +128,15 @@ def change_size(player: Player, argument: str) -> None:
         send_message(player, f'<J>Size of {names_of(chosen)} set to <BL>{size:g}</BL>.')
 
 
-def color_command(player: Player, argument: str, usage: str, field: str) -> Optional[List[Player]]:
-    words = argument.split()
+def set_color_effect(player: Player, argument: str, usage: str, field: str) -> Optional[List[Player]]:
     if not ready(player):
         return None
-    color = None if words[-1:] == ['off'] else parse_color(words[-1]) if len(words) > 1 else None
-    if len(words) < 2 or (color is None and words[-1] != 'off'):
+    words = argument.split()
+    if len(words) < 2:
+        send_message(player, f'<R>{usage}')
+        return None
+    color = None if words[-1] == 'off' else parse_color(words[-1])
+    if color is None and words[-1] != 'off':
         send_message(player, f'<R>{usage}')
         return None
     chosen = targets(player, words[:-1])
@@ -128,7 +147,7 @@ def color_command(player: Player, argument: str, usage: str, field: str) -> Opti
 
 @command('colormouse', roles=FUNCORP)
 def color_mouse(player: Player, argument: str) -> None:
-    chosen = color_command(player, argument, '/colormouse <names|*> <hex|off>', 'fur_color')
+    chosen = set_color_effect(player, argument, '/colormouse <names|*> <hex|off>', 'fur_color')
     if chosen:
         for target in chosen:
             player.room.respawn(target)
@@ -138,7 +157,7 @@ def color_mouse(player: Player, argument: str) -> None:
 
 @command('colornick', roles=FUNCORP)
 def color_nick(player: Player, argument: str) -> None:
-    chosen = color_command(player, argument, '/colornick <names|*> <hex|off>', 'name_color')
+    chosen = set_color_effect(player, argument, '/colornick <names|*> <hex|off>', 'name_color')
     if chosen:
         for target in chosen:
             color = player.room.funcorp.of(target).name_color
@@ -148,12 +167,13 @@ def color_nick(player: Player, argument: str) -> None:
 
 @command('changenick', roles=FUNCORP)
 def change_nick(player: Player, argument: str) -> None:
-    words = argument.split(' ', 1)
-    if not ready(player) or len(words) < 2 or not words[1].strip():
-        return send_message(player, '<R>/changenick <name> <nick|off>') if player.room else None
-    chosen = targets(player, words[:1])
+    name, _, nickname = argument.partition(' ')
+    nickname = nickname.strip()
+    if not ready_with_arguments(player, bool(nickname), '/changenick <name> <nick|off>'):
+        return
+    chosen = targets(player, [name])
     if chosen:
-        nickname = '' if words[1].strip() == 'off' else words[1].strip()
+        nickname = '' if nickname == 'off' else nickname
         player.room.funcorp.of(chosen[0]).nickname = nickname
         player.room.respawn(chosen[0])
         player.room.funcorp.apply()
@@ -163,41 +183,38 @@ def change_nick(player: Player, argument: str) -> None:
 @command('linkmice', roles=FUNCORP)
 def link_mice(player: Player, argument: str) -> None:
     words = argument.split()
-    if not ready(player) or len(words) != 2:
-        return send_message(player, '<R>/linkmice <name> <name> or /linkmice <name> off') if player.room else None
-    funcorp = player.room.funcorp
+    if not ready_with_arguments(player, len(words) == 2, '/linkmice <name> <name> or /linkmice <name> off'):
+        return
+    room = player.room
     first = targets(player, words[:1])
     if not first:
         return
-    previous = funcorp.of(first[0]).link
-    if previous:
-        funcorp.effects.get(previous).link = None
-    funcorp.of(first[0]).link = None
-    player.room.broadcast(unlink_packet(first[0]))
+    first_mouse = first[0]
+    room.funcorp.unlink(first_mouse)
+    room.broadcast(unlink_packet(first_mouse))
     if words[1] == 'off':
         return send_message(player, f'<J>{names_of(first)} unlinked.')
     second = targets(player, words[1:])
-    if not second or second[0] is first[0]:
+    if not second or second[0] is first_mouse:
         return
-    for one, other in ((first[0], second[0]), (second[0], first[0])):
-        old = funcorp.of(one).link
-        if old and old != other.name.lower() and old in funcorp.effects:
-            funcorp.effects[old].link = None
-        funcorp.of(one).link = other.name.lower()
-    player.room.broadcast(unlink_packet(second[0]))
-    player.room.broadcast(link_packet(first[0], second[0]))
+    second_mouse = second[0]
+    room.funcorp.unlink(second_mouse)
+    room.funcorp.of(first_mouse).link = effects_key(second_mouse)
+    room.funcorp.of(second_mouse).link = effects_key(first_mouse)
+    room.broadcast(unlink_packet(second_mouse))
+    room.broadcast(link_packet(first_mouse, second_mouse))
     send_message(player, f'<J>{names_of(first + second)} linked.')
 
 
-def toggle_power(player: Player, argument: str, usage: str, field: str, packet_code: tuple, label: str) -> None:
+def toggle_power(player: Player, argument: str, usage: str, field: str, opcode: tuple, label: str) -> None:
     words = argument.split()
-    if not ready(player) or not words:
-        return send_message(player, f'<R>{usage}') if player.room else None
+    if not ready_with_arguments(player, bool(words), usage):
+        return
     enabled = words[-1] != 'off'
     chosen = targets(player, words if enabled else words[:-1])
     for target in chosen:
         setattr(player.room.funcorp.of(target), field, enabled)
-        target.send(Packet(packet_code).bool(enabled))
+        target.send(Packet(opcode).bool(enabled))
     if chosen:
         send_message(player, f'<J>{label} {"given to" if enabled else "taken from"} {names_of(chosen)}.')
 
