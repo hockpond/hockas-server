@@ -4,7 +4,7 @@ Capture your own connection while you load maps (see README, "Extracting maps"),
     python tools/extract_maps.py capture.pcapng [--db server/accounts.db]
 
 Every new-map packet (5,2) found in the server -> client traffic is saved in the database's maps table (XML,
-author, category). Works with pcap and pcapng files (Ethernet, Linux cooked or raw IP).
+category), owned by Hockpond#0001 (--owner). Works with pcap and pcapng files (Ethernet, Linux cooked or raw IP).
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from accounts import DEFAULT_PATH  # noqa: E402
 from maps import CustomMap, save_maps  # noqa: E402
 
 NEW_MAP = b'\x05\x02'
+OWNER = 'Hockpond#0001'
 MAX_XML = 1 << 22
 
 Flow = Tuple[bytes, int, bytes, int]
@@ -191,14 +192,16 @@ def extract(path: str) -> Dict[int, Map]:
     return maps
 
 
-def save(maps: Dict[int, Map], db_path: str) -> List[int]:
-    return save_maps(db_path, (CustomMap(m.code, m.xml, m.author, m.category) for m in maps.values()))
+def save(maps: Dict[int, Map], db_path: str, owner: str = OWNER) -> List[int]:
+    return save_maps(db_path, (CustomMap(m.code, m.xml, owner, m.category) for m in maps.values()),
+                     keep_author=False)
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('captures', nargs='+', help='pcap / pcapng files')
     parser.add_argument('--db', default=DEFAULT_PATH, help='server database (default: the server\'s accounts.db)')
+    parser.add_argument('--owner', default=OWNER, help=f'author saved for every map (default: {OWNER})')
     args = parser.parse_args(argv)
     maps: Dict[int, Map] = {}
     for path in args.captures:
@@ -206,9 +209,9 @@ def main(argv=None) -> None:
     if not maps:
         print('no maps found (was the capture running while maps loaded? vanilla maps carry no XML)')
         sys.exit(1)
-    new = save(maps, args.db)
+    new = save(maps, args.db, args.owner)
     for code, found in sorted(maps.items()):
-        print(f'@{code}  P{found.category}  {found.author}{"  (new)" if code in new else ""}')
+        print(f'@{code}  P{found.category}  {args.owner} (by {found.author}){"  (new)" if code in new else ""}')
     print(f'{len(maps)} maps saved to {args.db} ({len(new)} new)')
 
 
