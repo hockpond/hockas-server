@@ -1,16 +1,17 @@
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.maps import TRIBE_HOUSE, CustomMap
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing, Tribulle
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+from server.tribes.requests import CREATION_COST
+from server.tribes.store import ALL_RIGHTS, History, Right
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import CustomMap, TRIBE_HOUSE
-from opcodes import Incoming, Outgoing, Tribulle
-from protocol import PacketReader
-from server import start
-import tribes
-from tribe import CREATION_COST
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -50,9 +51,19 @@ def read_connection_tribe(packet: PacketReader) -> tuple:
 
 def read_tribe(packet: PacketReader) -> dict:
     tribe = dict(id=packet.int(), name=packet.utf(), greeting=packet.utf(), house=packet.int())
-    tribe['members'] = [dict(id=packet.int(), name=packet.utf(), gender=packet.byte(), avatar=packet.int(),
-                             last=packet.int(), rank=packet.byte(), service=packet.int(), room=packet.utf())
-                        for _ in range(packet.short())]
+    tribe['members'] = [
+        dict(
+            id=packet.int(),
+            name=packet.utf(),
+            gender=packet.byte(),
+            avatar=packet.int(),
+            last=packet.int(),
+            rank=packet.byte(),
+            service=packet.int(),
+            room=packet.utf(),
+        )
+        for _ in range(packet.short())
+    ]
     tribe['ranks'] = [(packet.utf(), packet.int()) for _ in range(packet.short())]
     assert not packet.rest()
     return tribe
@@ -135,7 +146,7 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         await self.send(chief, Tribulle.CREATE_TRIBE, 2, ' Cheesers ')
         self.assertEqual(self.outcome(chief, Tribulle.CREATE_TRIBE_RESULT), Tribulle.SUCCESS)
         name, tribe_id, greeting, house, rank, rights = read_info(self.last(chief, Tribulle.TRIBE_INFO))
-        self.assertEqual((name, greeting, house, rank, rights), ('Cheesers', '', 0, CHIEF_RANK, tribes.ALL_RIGHTS))
+        self.assertEqual((name, greeting, house, rank, rights), ('Cheesers', '', 0, CHIEF_RANK, ALL_RIGHTS))
         self.assertEqual((await chief.wait_for(Outgoing.SHOP_CURRENCY)).int(), 3)
         self.assertEqual(self.accounts.get('Chief').shop_cheese, 3)
         await self.send(chief, Tribulle.CREATE_TRIBE, 3, 'Other')
@@ -193,9 +204,11 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(tribe['ranks']), 11)
         self.assertEqual([rights for _, rights in tribe['ranks']], [0, 0, 0, 0, 0, 32, 160, 416, 932, 2044, 2046])
         self.assertEqual(tribe['ranks'][0][0], '${trad#tribu.nouv}')
-        self.assertEqual(tribe['ranks'][-1], (CHIEF_RANK, tribes.ALL_RIGHTS))
-        self.assertEqual({(m['name'], m['rank'], m['last'], m['service'], m['room']) for m in tribe['members']},
-                         {('Chief#1234', 10, 0, 4, 'en-1'), ('Mouse#1234', 0, 0, 4, 'en-1')})
+        self.assertEqual(tribe['ranks'][-1], (CHIEF_RANK, ALL_RIGHTS))
+        self.assertEqual(
+            {(m['name'], m['rank'], m['last'], m['service'], m['room']) for m in tribe['members']},
+            {('Chief#1234', 10, 0, 4, 'en-1'), ('Mouse#1234', 0, 0, 4, 'en-1')},
+        )
 
         await mouse.send(Incoming.JOIN_ROOM, utf('') + utf('cheese') + utf('') + b'\x00')
         await chief.settle()
@@ -214,8 +227,10 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(offline[0]['last'], 0)
         mouse = await self.connect('Mouse')
         self.assertEqual(self.last(chief, Tribulle.TRIBE_MEMBER_CONNECTED).utf(), 'Mouse#1234')
-        self.assertEqual(read_connection_tribe(self.last(mouse, Tribulle.CONNECTION_INFO))[:5],
-                         ('Cheesers', tribe['id'], '', 0, '${trad#tribu.nouv}'))
+        self.assertEqual(
+            read_connection_tribe(self.last(mouse, Tribulle.CONNECTION_INFO))[:5],
+            ('Cheesers', tribe['id'], '', 0, '${trad#tribu.nouv}'),
+        )
 
     async def test_ranks_and_rights(self):
         chief, mouse = await self.tribe_with_member()
@@ -231,12 +246,12 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         await self.send(chief, Tribulle.ASSIGN_TRIBE_RANK, 6, 'Mouse#1234', byte(10))
         self.assertEqual(self.outcome(chief, Tribulle.ASSIGN_TRIBE_RANK_RESULT), Tribulle.NO_RIGHTS)
 
-        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 7, byte(4), integer(tribes.INVITE), byte(0))
+        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 7, byte(4), integer(Right.INVITE), byte(0))
         self.assertEqual(self.outcome(chief, Tribulle.CHANGE_RANK_PERMISSION_RESULT), Tribulle.SUCCESS)
-        self.assertEqual(read_info(self.last(mouse, Tribulle.TRIBE_INFO))[5], 1 << tribes.INVITE)
-        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 8, byte(10), integer(tribes.INVITE), byte(1))
+        self.assertEqual(read_info(self.last(mouse, Tribulle.TRIBE_INFO))[5], 1 << Right.INVITE)
+        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 8, byte(10), integer(Right.INVITE), byte(1))
         self.assertEqual(self.outcome(chief, Tribulle.CHANGE_RANK_PERMISSION_RESULT), Tribulle.IMPOSSIBLE)
-        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 9, byte(0), integer(tribes.INVITE), byte(0))
+        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 9, byte(0), integer(Right.INVITE), byte(0))
         self.assertEqual(self.outcome(chief, Tribulle.CHANGE_RANK_PERMISSION_RESULT), Tribulle.IMPOSSIBLE)
         await self.connect('Friend')
         await self.send(mouse, Tribulle.INVITE_TO_TRIBE, 2, 'Friend')
@@ -300,9 +315,18 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(history.int(), 4)
         entries = [(history.int(), history.int(), history.utf()) for _ in range(history.short())]
         self.assertEqual(history.int(), len(entries))
-        self.assertEqual([kind for _, kind, _ in entries],
-                         [tribes.KICKED, tribes.JOINED, tribes.LEFT, tribes.RANK_CHANGED, tribes.RANK_CHANGED,
-                          tribes.JOINED, tribes.CREATED])
+        self.assertEqual(
+            [kind for _, kind, _ in entries],
+            [
+                History.KICKED,
+                History.JOINED,
+                History.LEFT,
+                History.RANK_CHANGED,
+                History.RANK_CHANGED,
+                History.JOINED,
+                History.CREATED,
+            ],
+        )
         self.assertEqual(entries[0][2], '{"auteur":"Mouse#1234","membreExclu":"Chief#1234"}')
         self.assertEqual(entries[-1][2], '{"auteur":"Chief#1234","tribu":"Cheesers"}')
 
@@ -323,7 +347,7 @@ class TribeTest(unittest.IsolatedAsyncioTestCase):
         await self.send(mouse, Tribulle.CHANGE_TRIBE_GREETING, 1, 'mine')
         self.assertEqual(self.outcome(mouse, Tribulle.CHANGE_TRIBE_GREETING_RESULT), Tribulle.NO_RIGHTS)
 
-        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 6, byte(5), integer(tribes.CHIEF), byte(0))
+        await self.send(chief, Tribulle.CHANGE_RANK_PERMISSION, 6, byte(5), integer(Right.CHIEF), byte(0))
         await self.send(chief, Tribulle.ASSIGN_TRIBE_RANK, 7, 'Mouse#1234', byte(5))
         await self.send(chief, Tribulle.DISSOLVE_TRIBE, 8)
         self.assertEqual(self.outcome(chief, Tribulle.DISSOLVE_TRIBE_RESULT), Tribulle.SEVERAL_CHIEFS)

@@ -2,22 +2,25 @@ import time
 import unittest
 import zlib
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.maps import CustomMap, Maps, save_maps
+from server.game.room import HURRY_SECONDS, RACING_ROUNDS
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import CustomMap, Maps, save_maps
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from room import HURRY_SECONDS, RACING_ROUNDS
 
 RACING_ROUND_SECONDS = 60
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
-XML = '<C><P /><Z><S><S L="800" H="40" X="400" Y="380" T="0" P="0,0,0.3,0.2,0,0,0,0" /></S><D><T X="700" Y="360" />' \
-      '<F X="100" Y="360" /><DS X="400" Y="300" /></D><O /></Z></C>'
+XML = (
+    '<C><P /><Z><S><S L="800" H="40" X="400" Y="380" T="0" P="0,0,0.3,0.2,0,0,0,0" /></S><D><T X="700" Y="360" />'
+    '<F X="100" Y="360" /><DS X="400" Y="300" /></D><O /></Z></C>'
+)
 
 
 def read_new_map(packet: PacketReader):
@@ -40,8 +43,12 @@ class MapsTableTest(unittest.TestCase):
 
 class RacingTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        maps = Maps({code: CustomMap(code, XML, f'Author{code}', category)
-                     for code, category in ((1001, 17), (1002, 27), (1003, 37), (2001, 0))})
+        maps = Maps(
+            {
+                code: CustomMap(code, XML, f'Author{code}', category)
+                for code, category in ((1001, 17), (1002, 27), (1003, 37), (2001, 0))
+            }
+        )
         self.world = World(Accounts(support.temp_db_path(self)), CATALOG, maps)
         self.server = await start(self.world, port=0)
         self.port = self.server.sockets[0].getsockname()[1]

@@ -2,17 +2,18 @@ import contextlib
 import io
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import CODE_ONLY_CLOTHING, CODE_REWARDS, HIDDEN_UNLESS_OWNED, Catalog, clothing_id
+from server.shop.gift_codes import GiftCodes, normalize, show
+from tools import gen_codes
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import CODE_ONLY_CLOTHING, CODE_REWARDS, HIDDEN_UNLESS_OWNED, Catalog, clothing_id
-from gift_codes import GiftCodes, normalize, show
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from roles import Role
-from server import start
-from world import World
-import gen_codes
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'

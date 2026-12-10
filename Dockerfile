@@ -30,5 +30,5 @@ VOLUME /data
 EXPOSE 11801
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import socket; socket.create_connection(('127.0.0.1', 11801), 2).close()"]
-ENTRYPOINT ["python", "server/server.py", "--host", "0.0.0.0", "--db", "/data/accounts.db"]
+ENTRYPOINT ["python", "-m", "server", "--host", "0.0.0.0", "--db", "/data/accounts.db"]
 CMD ["--tls-cert", "/certs/server.pem", "--tls-key", "/certs/server.key"]

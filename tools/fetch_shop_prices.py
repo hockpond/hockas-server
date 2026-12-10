@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Download the official shop prices from https://transformice.fandom.com/wiki/Shop into server/shop_prices.json.
+"""Download the official shop prices from https://transformice.fandom.com/wiki/Shop into server/data/shop_prices.json.
 
 Wiki rows: {{SR|<code>|<id>|<name>|<cheese>|<fraises>|...}}; "-" = not sold for that currency; t=c = collector
 (sold); any other t=... = not sold.
 """
+
+from __future__ import annotations
+
 import datetime
 import json
 import os
@@ -12,44 +15,66 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'server', 'shop_prices.json')
+OUT = os.path.join(ROOT, 'server', 'data', 'shop_prices.json')
 API = 'https://transformice.fandom.com/api.php'
-PAGES = ['Shop/Fur', 'Shop/Head', 'Shop/Ears', 'Shop/Eyes', 'Shop/Mouth', 'Shop/Neck', 'Shop/Tail', 'Shop/Hair style',
-         'Shop/Contact lenses', 'Shop/Tattoo', 'Shop/Hands', 'Shop/Shaman']
+PAGES = [
+    'Shop/Fur',
+    'Shop/Head',
+    'Shop/Ears',
+    'Shop/Eyes',
+    'Shop/Mouth',
+    'Shop/Neck',
+    'Shop/Tail',
+    'Shop/Hair style',
+    'Shop/Contact lenses',
+    'Shop/Tattoo',
+    'Shop/Hands',
+    'Shop/Shaman',
+]
 CLOTHING_CODES = {'he': 0, 'ey': 1, 'ea': 2, 'm': 3, 'n': 4, 'hs': 5, 'ta': 6, 'co': 7, 'ha': 8, 'tt': 11, 'f': 22}
+MIN_SOLD_ARGS = 5
 SHAMAN_CODES = {'sb': 1, 'lb': 2, 'sp': 3, 'lp': 4, 'bl': 6, 'tr': 7, 'a': 10, 'ca': 17, 'bn': 28}
 
 
 def wikitext(page: str) -> str:
-    query = urllib.parse.urlencode({'action': 'parse', 'page': page, 'prop': 'wikitext', 'format': 'json',
-                                    'formatversion': 2, 'redirects': 1})
+    query = urllib.parse.urlencode(
+        {'action': 'parse', 'page': page, 'prop': 'wikitext', 'format': 'json', 'formatversion': 2, 'redirects': 1}
+    )
     request = urllib.request.Request(f'{API}?{query}', headers={'User-Agent': 'tfm-server/fetch_shop_prices'})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)['parse']['wikitext']
 
 
+ROW_TEMPLATE = '{{SR|'
+
+
+def template_end(text: str, start: int) -> int:
+    depth, end = 0, start
+    while end < len(text):
+        if text.startswith('{{', end):
+            depth, end = depth + 1, end + 2
+        elif text.startswith('}}', end):
+            depth, end = depth - 1, end + 2
+            if depth == 0:
+                break
+        else:
+            end += 1
+    return end
+
+
 def row_templates(text: str):
-    start = 0
-    while (start := text.find('{{SR|', start)) >= 0:
-        depth, end = 0, start
-        while end < len(text):
-            if text.startswith('{{', end):
-                depth, end = depth + 1, end + 2
-            elif text.startswith('}}', end):
-                depth, end = depth - 1, end + 2
-                if depth == 0:
-                    break
-            else:
-                end += 1
-        yield text[start + len('{{SR|'):end - 2]
-        start = end
+    start = text.find(ROW_TEMPLATE)
+    while start >= 0:
+        end = template_end(text, start)
+        yield text[start + len(ROW_TEMPLATE) : end - 2]
+        start = text.find(ROW_TEMPLATE, end)
 
 
-def split_args(body: str):
+def split_top_level(body: str) -> list:
     args, current, depth = [], '', 0
     i = 0
     while i < len(body):
-        pair = body[i:i + 2]
+        pair = body[i : i + 2]
         if pair in ('{{', '[['):
             depth, current, i = depth + 1, current + pair, i + 2
         elif pair in ('}}', ']]'):
@@ -60,8 +85,12 @@ def split_args(body: str):
         else:
             current, i = current + body[i], i + 1
     args.append(current)
+    return args
+
+
+def split_args(body: str):
     positional, named = [], {}
-    for arg in args:
+    for arg in split_top_level(body):
         arg = re.sub(r'<ref[^>]*/>|<ref[^>]*>.*?</ref>|<!--.*?-->', '', arg, flags=re.S).strip()
         match = re.fullmatch(r'([a-z]+)=(.*)', arg, flags=re.S)
         if match:
@@ -81,7 +110,7 @@ def parse_row(body: str):
     if len(positional) < 2 or not positional[1].isdigit():
         return None
     code, item = positional[0], int(positional[1])
-    sold = 'a' not in named and named.get('t', '') in ('', 'c') and len(positional) >= 5
+    sold = 'a' not in named and named.get('t', '') in ('', 'c') and len(positional) >= MIN_SOLD_ARGS
     prices = [price(positional[3]), price(positional[4])] if sold else None
     if prices == [0, 0]:
         prices = None
@@ -109,13 +138,21 @@ def collect(texts):
 
 def main():
     clothing, shaman = collect(wikitext(page) for page in PAGES)
-    data = {'source': 'https://transformice.fandom.com/wiki/Shop', 'fetched': datetime.date.today().isoformat(),
-            'note': '[cheese, fraises]; 0 = not sold for that currency; null = not sold in the shop',
-            'clothing': clothing, 'shaman': shaman}
-    with open(OUT, 'w') as f:
-        json.dump(data, f, indent=0, sort_keys=True)
-    sold = sum(p is not None for p in clothing.values()), sum(p is not None for p in shaman.values())
-    print(f'{len(clothing)} clothing/fur items ({sold[0]} sold), {len(shaman)} shaman skins ({sold[1]} sold) -> {OUT}')
+    data = {
+        'source': 'https://transformice.fandom.com/wiki/Shop',
+        'fetched': datetime.date.today().isoformat(),
+        'note': '[cheese, fraises]; 0 = not sold for that currency; null = not sold in the shop',
+        'clothing': clothing,
+        'shaman': shaman,
+    }
+    with open(OUT, 'w') as file:
+        json.dump(data, file, indent=0, sort_keys=True)
+    sold_clothing = sum(prices is not None for prices in clothing.values())
+    sold_shaman = sum(prices is not None for prices in shaman.values())
+    print(
+        f'{len(clothing)} clothing/fur items ({sold_clothing} sold), {len(shaman)} shaman skins ({sold_shaman} sold)'
+        f' -> {OUT}'
+    )
 
 
 if __name__ == '__main__':

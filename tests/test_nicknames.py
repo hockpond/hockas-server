@@ -1,8 +1,7 @@
 import unittest
 
-import support  # noqa: F401
-from nicknames import RESERVED_TAGS, base_name, name_key, random_tag, tagged
-from roles import Role
+from server.accounts.nicknames import RESERVED_TAGS, base_name, name_key, random_tag, tagged
+from server.accounts.roles import Role
 
 
 class NicknameTest(unittest.TestCase):

@@ -1,15 +1,17 @@
 """End to end over a real socket: registration, login, rewards, profile, shop persistence."""
+
 import unittest
+
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.world import World
+from server.net.opcodes import Incoming, LoginResult, Outgoing, Tribulle
+from server.progression.rules import ADMIN_TITLES
+from server.shop.catalog import Catalog
 
 import support
 from support import Client, block, client_hash, utf
-from catalog import Catalog
-from opcodes import Incoming, LoginResult, Outgoing, Tribulle
-import progress
-from roles import Role
-from server import start
-from accounts import Accounts
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -46,7 +48,9 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def register(self, client: Client, name: str, answer=None) -> None:
         await client.send(Incoming.REQUEST_CAPTCHA)
         text = support.read_captcha(bytes((await client.wait_for(Outgoing.CAPTCHA)).rest()))
-        await client.send(Incoming.CREATE_ACCOUNT, utf(name) + utf(client_hash(PASSWORD)) + utf('') + utf(answer or text))
+        await client.send(
+            Incoming.CREATE_ACCOUNT, utf(name) + utf(client_hash(PASSWORD)) + utf('') + utf(answer or text)
+        )
 
     async def test_guest_gets_prefixed_name_and_no_profile(self):
         async with Client(self.port) as client:
@@ -230,7 +234,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             profile.utf(), profile.take(10), profile.utf(), profile.utf(), profile.take(40)
             self.assertEqual(profile.short(), 440)
             titles = [(profile.short(), profile.byte())[0] for _ in range(profile.short())]
-            self.assertTrue(set(progress.ADMIN_TITLES) <= set(titles))
+            self.assertTrue(set(ADMIN_TITLES) <= set(titles))
         self.assertEqual(self.accounts.get('Admin').title, 440)
         self.accounts.set_roles('Admin', [])
         async with Client(self.port) as client:
@@ -251,13 +255,18 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             await client.send(Incoming.LOGIN, login_body('Modo', PASSWORD))
             await client.wait_for(Outgoing.JOINED_ROOM)
             await client.send(Incoming.COMMAND, utf('temps'))
-            self.assertTrue((await client.wait_for(Outgoing.MESSAGE)).utf().startswith('<BL>You have played for 1 days, 1 hours, 1 minutes'))
+            self.assertTrue(
+                (await client.wait_for(Outgoing.MESSAGE))
+                .utf()
+                .startswith('<BL>You have played for 1 days, 1 hours, 1 minutes')
+            )
             await client.send(Incoming.COMMAND, utf('mod'))
             self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(), '<BL>Online mods:</BL>')
             self.assertIn('Modo', (await client.wait_for(Outgoing.MESSAGE)).utf())
             await client.send(Incoming.COMMAND, utf('mapcrew'))
-            self.assertEqual((await client.wait_for(Outgoing.MESSAGE)).utf(),
-                             "<BL>There aren't any Map Crew online.</BL>")
+            self.assertEqual(
+                (await client.wait_for(Outgoing.MESSAGE)).utf(), "<BL>There aren't any Map Crew online.</BL>"
+            )
 
 
 if __name__ == '__main__':

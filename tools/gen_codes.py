@@ -3,15 +3,18 @@
 
 Codes go in the server database (--db); they work at once, no restart needed. In game, admins can use /gencode.
 """
+
+from __future__ import annotations
+
 import argparse
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from accounts import DEFAULT_PATH  # noqa: E402
-from catalog import CODE_REWARDS  # noqa: E402
-from gift_codes import MAX_PER_BATCH, GiftCodes, show  # noqa: E402
+from server.accounts.store import DEFAULT_PATH  # noqa: E402
+from server.shop.catalog import CODE_REWARDS  # noqa: E402
+from server.shop.gift_codes import MAX_PER_BATCH, GiftCodes, show  # noqa: E402
 
 
 def main(argv=None):

@@ -1,9 +1,8 @@
 import asyncio
 import unittest
 
-import support  # noqa: F401
-from opcodes import Outgoing
-from protocol import Packet, PacketReader, encode_varint, frame, legacy_packet, read_frame
+from server.net.opcodes import Outgoing
+from server.net.protocol import Packet, PacketReader, encode_varint, frame, legacy_packet, read_frame
 
 
 class VarintTest(unittest.TestCase):
@@ -53,7 +52,19 @@ class FramingTest(unittest.TestCase):
             reader = asyncio.StreamReader()
             reader.feed_data(encode_varint(3) + b'\x09' + b'abc')
             return await read_frame(reader)
+
         self.assertEqual(asyncio.run(read()), b'abc')
+
+    def test_endless_varints_are_refused(self):
+        async def read():
+            reader = asyncio.StreamReader()
+            reader.feed_data(b'\xff' * 10_000)
+            return await read_frame(reader)
+
+        with self.assertRaises(ConnectionError):
+            asyncio.run(read())
+        with self.assertRaises(ValueError):
+            PacketReader(b'\xff' * 10_000).varint()
 
 
 if __name__ == '__main__':

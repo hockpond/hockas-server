@@ -2,29 +2,48 @@ import asyncio
 import time
 import unittest
 
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.maps import ROTATIONS, VANILLA, CustomMap, Maps, round_seconds, shamans
+from server.game.room import VANILLA_MAPS
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from maps import ROTATIONS, VANILLA, CustomMap, Maps, round_seconds, shamans
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from room import VANILLA_MAPS
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 XML = '<C><P /><Z><S /><D /><O /></Z></C>'
-CATEGORY_OF = {1100: 0, 1101: 1, 1104: 4, 1105: 5, 1106: 6, 1107: 7, 1108: 8, 1109: 9, 1166: 66,
-               1203: 3, 1213: 13, 1210: 10, 1211: 11, 1224: 24, 1218: 18, 1217: 17}
+CATEGORY_OF = {
+    1100: 0,
+    1101: 1,
+    1104: 4,
+    1105: 5,
+    1106: 6,
+    1107: 7,
+    1108: 8,
+    1109: 9,
+    1166: 66,
+    1203: 3,
+    1213: 13,
+    1210: 10,
+    1211: 11,
+    1224: 24,
+    1218: 18,
+    1217: 17,
+}
 
 
 class RotationRulesTest(unittest.TestCase):
     def test_rules_from_the_wiki(self):
-        self.assertEqual([shamans(c) for c in (VANILLA, 0, 4, 7, 8, 10, 11, 24, 17, 3, 18)],
-                         [1, 1, 1, 0, 2, 1, 0, 2, 0, 0, 0])
-        self.assertEqual([round_seconds(c) for c in (VANILLA, 5, 17, 3, 13, 10, 24, 18)],
-                         [120, 120, 60, 360, 360, 90, 90, 120])
+        self.assertEqual(
+            [shamans(c) for c in (VANILLA, 0, 4, 7, 8, 10, 11, 24, 17, 3, 18)], [1, 1, 1, 0, 2, 1, 0, 2, 0, 0, 0]
+        )
+        self.assertEqual(
+            [round_seconds(c) for c in (VANILLA, 5, 17, 3, 13, 10, 24, 18)], [120, 120, 60, 360, 360, 90, 90, 120]
+        )
         self.assertEqual(len(ROTATIONS['normal']), 11)
 
 

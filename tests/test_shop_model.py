@@ -1,9 +1,16 @@
 import json
 import unittest
 
-import support  # noqa: F401
-from catalog import FUR_CATEGORY, LAST_BUILT_IN_FUR, Catalog, CatalogItem, clothing_id, shaman_item_id, split_clothing_id
-from inventory import DEFAULT_FUR, STARTING_CHEESE, STARTING_FRAISE, Inventory
+from server.shop.catalog import (
+    FUR_CATEGORY,
+    LAST_BUILT_IN_FUR,
+    Catalog,
+    CatalogItem,
+    clothing_id,
+    shaman_item_id,
+    split_clothing_id,
+)
+from server.shop.inventory import DEFAULT_FUR, STARTING_CHEESE, STARTING_FRAISE, Inventory
 
 SHAMAN = {
     143: CatalogItem(1, 43, 7, 300, 30),
@@ -50,7 +57,7 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(inventory.look_string(), '1;0,0,0,0,0,0,0,0,0,0,0,0')
 
     def test_look_string_with_colours(self):
-        inventory = Inventory(fur=7, clothing={clothing_id(0, 5): [0xff0000, 0x00ff00]})
+        inventory = Inventory(fur=7, clothing={clothing_id(0, 5): [0xFF0000, 0x00FF00]})
         inventory.worn[0] = 5
         self.assertEqual(inventory.look_string(), '7;5_ff0000+ff00,0,0,0,0,0,0,0,0,0,0,0')
 
@@ -100,8 +107,16 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(inventory.badges({27: 2}), [2])
 
     def test_saved_form_round_trips_through_json(self):
-        inventory = Inventory(cheese=12, strawberries=3, fur=40, clothing={clothing_id(0, 5): [1, 2], 101: None},
-                              shaman_items={143: [5]}, equipped_shaman_items={143}, banners=[1, 2], banner=2)
+        inventory = Inventory(
+            cheese=12,
+            strawberries=3,
+            fur=40,
+            clothing={clothing_id(0, 5): [1, 2], 101: None},
+            shaman_items={143: [5]},
+            equipped_shaman_items={143},
+            banners=[1, 2],
+            banner=2,
+        )
         inventory.worn[0] = 5
         saved = json.loads(json.dumps(inventory.to_dict({})))
         self.assertEqual(Inventory.from_saved(12, 3, saved), inventory)

@@ -1,8 +1,7 @@
 import unittest
 
-import support  # noqa: F401
-import build_shop_catalog as builder
-import fetch_shop_prices
+from tools import build_shop_catalog as builder
+from tools import fetch_shop_prices
 
 
 class SwfParsingTest(unittest.TestCase):
@@ -18,8 +17,9 @@ class SwfParsingTest(unittest.TestCase):
 
 class PricesTest(unittest.TestCase):
     def test_official_price_not_sold_and_unknown_items(self):
-        prices = builder.Prices({(0, 1): [500, 50], (0, 2): [200, 40], (0, 3): [200, 40], (0, 4): None,
-                                 (22, 2): [6000, 300]})
+        prices = builder.Prices(
+            {(0, 1): [500, 50], (0, 2): [200, 40], (0, 3): [200, 40], (0, 4): None, (22, 2): [6000, 300]}
+        )
         rows = builder.priced([[0, 1, 5], [0, 4, 0], [0, 99, 1], [9, 1, 0]], prices)
         self.assertEqual(rows, [[0, 1, 5, 500, 50], [0, 4, 0, 200, 40], [0, 99, 1, 200, 40], [9, 1, 0, 200, 40]])
         self.assertEqual(prices.guessed, [(0, 4), (0, 99), (9, 1)])

@@ -1,16 +1,17 @@
 import time
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.fashion.store import LIVE, PAST, SCHEDULED, discounted, show_date
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog, split_clothing_id
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog, split_clothing_id
-from fashion import LIVE, PAST, SCHEDULED, discounted, show_date
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from roles import Role
-from server import start
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -80,13 +81,17 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
 
     def read_outfits_window(self, client: Client):
         window = self.packets(client, Outgoing.FASHION_OUTFITS)[-1]
-        return [(window.int(), window.utf(), window.byte(), window.utf(), window.utf(), window.byte())
-                for _ in range(window.int())]
+        return [
+            (window.int(), window.utf(), window.byte(), window.utf(), window.utf(), window.byte())
+            for _ in range(window.int())
+        ]
 
     def read_sales_window(self, client: Client):
         window = self.packets(client, Outgoing.FASHION_SALES)[-1]
-        return [(window.varint(), window.utf(), window.utf(), window.utf(), window.varint(), window.varint())
-                for _ in range(window.varint())]
+        return [
+            (window.varint(), window.utf(), window.utf(), window.utf(), window.varint(), window.varint())
+            for _ in range(window.varint())
+        ]
 
     def shop_outfits(self, client: Client):
         shop = self.packets(client, Outgoing.SHOP_DATA)[-1]
@@ -123,8 +128,10 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<R>Not in the shop: 109999', self.messages(fs))
         self.assertTrue(any('Unknown date' in m for m in self.messages(fs)))
         rows = self.read_outfits_window(fs)
-        self.assertEqual([(name, background, row_look, state) for _, name, background, _, row_look, state in rows],
-                         [('Later', 0, look, SCHEDULED), ('Spring', 2, look, LIVE)])
+        self.assertEqual(
+            [(name, background, row_look, state) for _, name, background, _, row_look, state in rows],
+            [('Later', 0, look, SCHEDULED), ('Spring', 2, look, LIVE)],
+        )
         self.assertEqual(rows[0][3], '01/01/2030 00:00')
         await self.send(fs, Incoming.ADD_FASHION_OUTFIT, utf('Too late') + b'\x00\x00' + utf('01/01/2040') + utf(look))
         self.assertEqual(len(self.read_outfits_window(fs)), 2)
@@ -155,8 +162,14 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         parts = {}
         for _ in range(details.byte()):
             part = details.int()
-            parts[part] = (details.byte(), details.short(), details.short(), details.byte(), details.short(),
-                           details.short())
+            parts[part] = (
+                details.byte(),
+                details.short(),
+                details.short(),
+                details.byte(),
+                details.short(),
+                details.short(),
+            )
         full = sum(item.fraise_price for item_id, _, _, item in items[1:])
         price = sum(discounted(item.fraise_price, 20) for _, _, _, item in items[1:])
         self.assertEqual((details.short(), details.short()), (full, price))
@@ -178,20 +191,24 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         item_id, _, _, item = priced_clothing(1)[0]
         shaman_id, shaman = next((i, s) for i, s in CATALOG.shaman.items() if s.fraise_price)
         await self.send(fs, Incoming.ADD_FASHION_SALE, utf(str(item_id)) + utf('') + utf('01/01/2030') + b'\x32')
-        await self.send(fs, Incoming.ADD_FASHION_SALE, utf(f's{shaman_id}') + utf('01/01/2029') + utf('01/01/2030')
-                        + b'\x0a')
+        await self.send(
+            fs, Incoming.ADD_FASHION_SALE, utf(f's{shaman_id}') + utf('01/01/2029') + utf('01/01/2030') + b'\x0a'
+        )
         await self.send(fs, Incoming.ADD_FASHION_SALE, utf('nothing') + utf('') + utf('01/01/2030') + b'\x0a')
         await self.send(fs, Incoming.ADD_FASHION_SALE, utf(str(item_id)) + utf('') + utf('01/01/2030') + b'\x00')
         self.assertTrue(any('Unknown item' in m for m in self.messages(fs)))
         self.assertTrue(any('1 to 99' in m for m in self.messages(fs)))
         rows = self.read_sales_window(fs)
-        self.assertEqual([(label, percent, state) for _, label, _, _, percent, state in rows],
-                         [(f's{shaman_id}', 10, SCHEDULED), (str(item_id), 50, LIVE)])
+        self.assertEqual(
+            [(label, percent, state) for _, label, _, _, percent, state in rows],
+            [(f's{shaman_id}', 10, SCHEDULED), (str(item_id), 50, LIVE)],
+        )
         self.assertEqual(rows[1][3], show_date(self.fashion.sales()[1].ends))
 
         promotion = self.packets(buyer, Outgoing.SHOP_PROMOTION)[-1]
-        self.assertEqual((promotion.bool(), promotion.bool(), promotion.int(), promotion.bool()),
-                         (True, True, item_id, True))
+        self.assertEqual(
+            (promotion.bool(), promotion.bool(), promotion.int(), promotion.bool()), (True, True, item_id, True)
+        )
         promotion.int()
         self.assertEqual(promotion.byte(), 50)
 
@@ -223,7 +240,8 @@ class FashionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(player.inventory.strawberries, 10000 - item.fraise_price)
 
     def test_relative_dates(self):
-        from fashion import parse_date
+        from server.fashion.store import parse_date
+
         self.assertAlmostEqual(parse_date('+0'), time.time(), delta=5)
         self.assertAlmostEqual(parse_date('+1440'), time.time() + DAY, delta=5)
         self.assertIsNone(parse_date('+99999999'))

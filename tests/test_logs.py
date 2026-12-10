@@ -1,17 +1,17 @@
-import asyncio
 import io
 import logging
 import unittest
 
+from server.accounts.login import MAX_CLIENT_ERROR
+from server.accounts.store import Accounts
+from server.app import setup_logging, start
+from server.game.player import LOG_BUDGET
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, block, utf
-from accounts import Accounts
-from catalog import Catalog
-from handlers.login import MAX_CLIENT_ERROR
-from opcodes import Incoming, Outgoing
-from player import LOG_BUDGET
-from server import setup_logging, start
-from world import World
 
 CATALOG = Catalog.load()
 GUEST_LOGIN = block(utf('Logmouse') + b'\x2e' + utf('') + utf('') + utf(''))
@@ -39,8 +39,8 @@ class PacketLogTest(unittest.IsolatedAsyncioTestCase):
         self.world = World(Accounts(support.temp_db_path(self)), CATALOG)
         self.server = await start(self.world, port=0)
         self.port = self.server.sockets[0].getsockname()[1]
-        self.capture = Capture('player', 'handlers.login', 'security')
-        for name in ('player', 'handlers.login'):
+        self.capture = Capture('server.game.player', 'server.accounts.login', 'security')
+        for name in ('server.game.player', 'server.accounts.login'):
             logger = logging.getLogger(name)
             self.addCleanup(logger.setLevel, logger.level)
             logger.setLevel(logging.INFO)
@@ -70,7 +70,7 @@ class PacketLogTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('736563726574', ''.join(self.capture.lines))
 
     async def test_debug_logs_only_logged_in_packets(self):
-        logging.getLogger('player').setLevel(logging.DEBUG)
+        logging.getLogger('server.game.player').setLevel(logging.DEBUG)
         async with Client(self.port) as client:
             await self.play(client)
         codes = [line.split()[2] for line in self.packet_lines()]
@@ -88,7 +88,7 @@ class PacketLogTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sum('not logged' in line for line in self.capture.lines), 1)
 
     async def test_handler_crashes_are_capped(self):
-        with self.assertLogs('player', logging.WARNING) as logs:
+        with self.assertLogs('server.game.player', logging.WARNING) as logs:
             async with Client(self.port) as client:
                 await client.send(Incoming.HANDSHAKE, b'')
                 await client.send(Incoming.LOGIN, GUEST_LOGIN)
@@ -107,6 +107,7 @@ class PacketLogTest(unittest.IsolatedAsyncioTestCase):
         for _ in range(5):
             self.world.throttle.login_failed('127.0.0.1', 'locked')
         from test_security import login_body
+
         async with Client(self.port) as client:
             for _ in range(10):
                 await client.send(Incoming.LOGIN, login_body('Locked', 'right-password'))
@@ -121,7 +122,7 @@ class FormatTest(unittest.TestCase):
         root.handlers = []
         self.addCleanup(setattr, root, 'handlers', saved_handlers)
         self.addCleanup(root.setLevel, saved_level)
-        player = logging.getLogger('player')
+        player = logging.getLogger('server.game.player')
         self.addCleanup(player.setLevel, player.level)
 
     def test_lines_have_utc_time_level_and_source(self):
@@ -133,7 +134,7 @@ class FormatTest(unittest.TestCase):
 
     def test_debug_packets_flag(self):
         setup_logging(debug_packets=True)
-        self.assertTrue(logging.getLogger('player').isEnabledFor(logging.DEBUG))
+        self.assertTrue(logging.getLogger('server.game.player').isEnabledFor(logging.DEBUG))
 
 
 if __name__ == '__main__':

@@ -2,16 +2,17 @@ import asyncio
 import time
 import unittest
 
+from server.accounts.roles import Role
+from server.accounts.store import Accounts
+from server.app import start
+from server.game.translations import translate
+from server.game.world import World
+from server.net.opcodes import Incoming, Outgoing
+from server.net.protocol import PacketReader
+from server.shop.catalog import Catalog
+
 import support
 from support import Client, client_hash, utf
-from accounts import Accounts
-from catalog import Catalog
-from opcodes import Incoming, Outgoing
-from protocol import PacketReader
-from roles import Role
-from server import start
-from translations import translate
-from world import World
 
 CATALOG = Catalog.load()
 PASSWORD = 'not-a-real-password'
@@ -170,13 +171,19 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         await self.command(modo, 'np @7')
         self.assertIn('@7', (await modo.wait_for(Outgoing.MESSAGE)).utf())
         await self.command(modo, 'npp @9')
-        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAvecInfo', '@9') + '</BL>')
+        self.assertEqual(
+            await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAvecInfo', '@9') + '</BL>'
+        )
         await self.command(modo, 'npp')
         self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineCarteAleatoire') + '</BL>')
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'ProchaineChamane', 'Other#1234') + '</BL>')
+        self.assertEqual(
+            await last_translated(other), '<BL>' + translate('en', 'ProchaineChamane', 'Other#1234') + '</BL>'
+        )
         await self.command(modo, 'ch other')
-        self.assertEqual(await last_translated(other), '<BL>' + translate('en', 'PasProchaineChamane', 'Other#1234') + '</BL>')
+        self.assertEqual(
+            await last_translated(other), '<BL>' + translate('en', 'PasProchaineChamane', 'Other#1234') + '</BL>'
+        )
         modo.received.clear()
         await self.command(modo, 'neige')
         self.assertIn('Snow', (await modo.wait_for(Outgoing.MESSAGE)).utf())
@@ -411,10 +418,13 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         modo = await self.connect('Modo', room='room', roles=[Role.MODERATOR])
         target = await self.connect('Target', room='room')
         await self.command(modo, 'mute target 1 flood')
-        self.assertEqual((await target.wait_for(Outgoing.MESSAGE)).utf(),
-                         '<ROSE>You can not talk for 1 hours. Reason: flood</ROSE>')
-        self.assertEqual((await modo.wait_for(Outgoing.MESSAGE)).utf(),
-                         '<ROSE>Target can not speak for 1 hours. Reason: flood</ROSE>')
+        self.assertEqual(
+            (await target.wait_for(Outgoing.MESSAGE)).utf(), '<ROSE>You can not talk for 1 hours. Reason: flood</ROSE>'
+        )
+        self.assertEqual(
+            (await modo.wait_for(Outgoing.MESSAGE)).utf(),
+            '<ROSE>Target can not speak for 1 hours. Reason: flood</ROSE>',
+        )
         modo.received.clear()
         target.received.clear()
         await target.send(Incoming.CHAT, utf('hello'))
